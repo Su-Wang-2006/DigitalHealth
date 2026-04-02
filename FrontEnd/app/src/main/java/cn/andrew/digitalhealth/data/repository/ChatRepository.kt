@@ -2,42 +2,42 @@
 
 import cn.andrew.digitalhealth.data.datasource.local.ChatLocalDataSource
 import cn.andrew.digitalhealth.data.datasource.remote.ChatRemoteDataSource
-import cn.andrew.digitalhealth.data.local.dao.ChatMessageDao
-import cn.andrew.digitalhealth.data.local.dao.ChatSessionDao
 import cn.andrew.digitalhealth.data.local.entity.ChatSessionEntity
-import cn.andrew.digitalhealth.data.local.mapper.toEntity
-import cn.andrew.digitalhealth.data.local.mapper.toModel
 import cn.andrew.digitalhealth.data.model.ChatBaseResponse
 import cn.andrew.digitalhealth.data.model.ChatReplyData
-import cn.andrew.digitalhealth.data.model.ChatSessionSummary
 import cn.andrew.digitalhealth.data.model.ChatTextRequest
 import cn.andrew.digitalhealth.data.model.ChatVoiceResponse
+import cn.andrew.digitalhealth.data.mapper.toDataModel
+import cn.andrew.digitalhealth.data.mapper.toDomain
+import cn.andrew.digitalhealth.data.mapper.toLocalEntity
+import cn.andrew.digitalhealth.domain.entity.ChatMessage
+import cn.andrew.digitalhealth.domain.entity.ChatSession
 import cn.andrew.digitalhealth.domain.repository.ChatRepository as ChatRepositoryContract
-import cn.andrew.digitalhealth.presentation.viewmodel.ChatMessage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
+import javax.inject.Inject
 
-class ChatRepository(
+class ChatRepository @Inject constructor(
     private val remoteDataSource: ChatRemoteDataSource,
     private val localDataSource: ChatLocalDataSource
 ) : ChatRepositoryContract {
 
     override fun observeSession(sessionId: String): Flow<List<ChatMessage>> {
-        return localDataSource.observeMessages(sessionId).map { items -> items.map { it.toModel() } }
+        return localDataSource.observeMessages(sessionId).map { items -> items.map { it.toDomain() } }
     }
 
-    override fun observeSessions(): Flow<List<ChatSessionSummary>> {
-        return localDataSource.observeSessions().map { sessions -> sessions.map { it.toModel() } }
+    override fun observeSessions(): Flow<List<ChatSession>> {
+        return localDataSource.observeSessions().map { sessions -> sessions.map { it.toDomain() } }
     }
 
     override suspend fun getSessionMessages(sessionId: String): List<ChatMessage> {
-        return localDataSource.getMessages(sessionId).map { it.toModel() }
+        return localDataSource.getMessages(sessionId).map { it.toDomain() }
     }
 
-    override suspend fun getSessions(): List<ChatSessionSummary> {
-        return localDataSource.getSessions().map { it.toModel() }
+    override suspend fun getSessions(): List<ChatSession> {
+        return localDataSource.getSessions().map { it.toDomain() }
     }
 
     override suspend fun ensureSession(sessionId: String, title: String, createdAt: Long) {
@@ -61,7 +61,7 @@ class ChatRepository(
         val nextTitle = buildSessionTitle(existingSession?.title, message)
         val createdAt = existingSession?.createdAt ?: now
 
-        localDataSource.upsertMessage(message.toEntity(sessionId))
+        localDataSource.upsertMessage(message.toLocalEntity(sessionId))
         localDataSource.upsertSession(
             ChatSessionEntity(
                 id = sessionId,
@@ -76,7 +76,7 @@ class ChatRepository(
     override suspend fun replaceSessionMessages(sessionId: String, messages: List<ChatMessage>) {
         localDataSource.clearMessages(sessionId)
         if (messages.isNotEmpty()) {
-            localDataSource.upsertMessages(messages.map { it.toEntity(sessionId) })
+            localDataSource.upsertMessages(messages.map { it.toLocalEntity(sessionId) })
             messages.forEach { saveMessage(sessionId, it) }
         }
     }

@@ -2,38 +2,39 @@
 
 import cn.andrew.digitalhealth.data.model.ChatTextRequest
 import cn.andrew.digitalhealth.domain.repository.ChatRepository
-import cn.andrew.digitalhealth.presentation.viewmodel.ChatMessage
+import cn.andrew.digitalhealth.domain.entity.ChatMessage
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
+import javax.inject.Inject
 
-class ObserveChatSessionsUseCase(private val repository: ChatRepository) {
+class ObserveChatSessionsUseCase @Inject constructor(private val repository: ChatRepository) {
     operator fun invoke() = repository.observeSessions()
 }
 
-class GetChatSessionMessagesUseCase(private val repository: ChatRepository) {
+class GetChatSessionMessagesUseCase @Inject constructor(private val repository: ChatRepository) {
     suspend operator fun invoke(sessionId: String) = repository.getSessionMessages(sessionId)
 }
 
-class EnsureChatSessionUseCase(private val repository: ChatRepository) {
+class EnsureChatSessionUseCase @Inject constructor(private val repository: ChatRepository) {
     suspend operator fun invoke(sessionId: String, title: String, createdAt: Long = System.currentTimeMillis()) {
         repository.ensureSession(sessionId, title, createdAt)
     }
 }
 
-class SaveChatMessageUseCase(private val repository: ChatRepository) {
+class SaveChatMessageUseCase @Inject constructor(private val repository: ChatRepository) {
     suspend operator fun invoke(sessionId: String, message: ChatMessage) = repository.saveMessage(sessionId, message)
 }
 
-class SendChatTextUseCase(private val repository: ChatRepository) {
+class SendChatTextUseCase @Inject constructor(private val repository: ChatRepository) {
     suspend operator fun invoke(request: ChatTextRequest) = repository.sendTextMessage(request)
 }
 
-class SendChatVoiceFileUseCase(private val repository: ChatRepository) {
+class SendChatVoiceFileUseCase @Inject constructor(private val repository: ChatRepository) {
     suspend operator fun invoke(sessionId: RequestBody, file: MultipartBody.Part) =
         repository.sendVoiceFile(sessionId, file)
 }
 
-class SendChatPhotoUseCase(private val repository: ChatRepository) {
+class SendChatPhotoUseCase @Inject constructor(private val repository: ChatRepository) {
     suspend operator fun invoke(
         sessionId: RequestBody,
         reportType: RequestBody,

@@ -18,7 +18,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import cn.andrew.digitalhealth.presentation.viewmodel.AuthViewModel
 
 // 全局颜色样式定义
@@ -30,7 +30,7 @@ val HeadColor = listOf(Color(0xFFE3F2FD), Color.White)
 // 登录界面布局函数
 @Composable
 fun LoginPage(onLoginSuccess: () -> Unit, onGoToRegister: () -> Unit) {
-    val authViewModel: AuthViewModel = viewModel()
+    val authViewModel: AuthViewModel = hiltViewModel()
 
     Column(modifier = Modifier.fillMaxSize().background(Color.White)) {
         HeadDecoration() //顶部装饰组件
@@ -107,7 +107,7 @@ fun LoginPage(onLoginSuccess: () -> Unit, onGoToRegister: () -> Unit) {
 // 注册界面布局函数
 @Composable
 fun RegisterScreen(onRegisterSuccess: () -> Unit, onBack: () -> Unit) {
-    val authViewModel: AuthViewModel = viewModel()
+    val authViewModel: AuthViewModel = hiltViewModel()
 
     Column(modifier = Modifier.fillMaxSize().background(Color.White)) {
         HeadDecoration() //顶部装饰组件
@@ -294,4 +294,3 @@ fun AuthInputItem(
         }
     }
 }
-

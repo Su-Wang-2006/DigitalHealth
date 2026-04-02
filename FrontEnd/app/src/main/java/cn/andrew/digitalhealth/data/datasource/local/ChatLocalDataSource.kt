@@ -5,8 +5,9 @@ import cn.andrew.digitalhealth.data.local.dao.ChatSessionDao
 import cn.andrew.digitalhealth.data.local.entity.ChatMessageEntity
 import cn.andrew.digitalhealth.data.local.entity.ChatSessionEntity
 import kotlinx.coroutines.flow.Flow
+import javax.inject.Inject
 
-class ChatLocalDataSource(
+class ChatLocalDataSource @Inject constructor(
     private val chatMessageDao: ChatMessageDao,
     private val chatSessionDao: ChatSessionDao
 ) {

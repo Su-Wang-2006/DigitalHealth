@@ -2,20 +2,26 @@
 
 import android.content.Context
 import cn.andrew.digitalhealth.data.model.CreateMemberResponse
-import cn.andrew.digitalhealth.data.model.MemberItem
+import cn.andrew.digitalhealth.domain.entity.Member
 import kotlinx.coroutines.flow.Flow
 
 interface MemberRepository {
-    fun observeMembers(): Flow<List<MemberItem>>
-    suspend fun fetchPrimaryMember(): MemberItem?
-    suspend fun fetchMemberList(): List<MemberItem>
+    fun observeMembers(): Flow<List<Member>>
+    suspend fun fetchPrimaryMember(): Member?
+    suspend fun fetchMemberList(): List<Member>
     suspend fun createMember(
         context: Context,
         name: String,
         birthday: String,
         gender: String,
         avatarUri: String?
-    ): CreateMemberResponse
+    ): MemberCreationResult
 }
+
+data class MemberCreationResult(
+    val code: Int,
+    val msg: String,
+    val member: Member?
+)
 
 

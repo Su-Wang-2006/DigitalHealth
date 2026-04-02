@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil.compose.AsyncImage
 import cn.andrew.digitalhealth.presentation.viewmodel.MemberViewModel
 import java.io.File
@@ -75,7 +75,7 @@ fun Modifier.noRippleClickable(onClick: () -> Unit): Modifier = composed {
 fun EditProfileScreen(
     onBack: () -> Unit,
     onEditDone: () -> Unit = {},
-    memberViewModel: MemberViewModel = viewModel()
+    memberViewModel: MemberViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val activity = context as? Activity

@@ -7,19 +7,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cn.andrew.digitalhealth.di.AppGraph
+import cn.andrew.digitalhealth.data.mapper.toDataModel
 import cn.andrew.digitalhealth.data.model.CreateMemberResponse
 import cn.andrew.digitalhealth.data.model.MemberItem
+import cn.andrew.digitalhealth.domain.usecase.member.CreateMemberUseCase
+import cn.andrew.digitalhealth.domain.usecase.member.FetchMemberListUseCase
+import cn.andrew.digitalhealth.domain.usecase.member.FetchPrimaryMemberUseCase
 import cn.andrew.digitalhealth.presentation.view.component.calculateAge
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 private const val TAG = "MemberViewModel"
 
-class MemberViewModel : ViewModel() {
-
-    private val fetchPrimaryMemberUseCase = AppGraph.fetchPrimaryMemberUseCase
-    private val fetchMemberListUseCase = AppGraph.fetchMemberListUseCase
-    private val createMemberUseCase = AppGraph.createMemberUseCase
+@HiltViewModel
+class MemberViewModel @Inject constructor(
+    private val fetchPrimaryMemberUseCase: FetchPrimaryMemberUseCase,
+    private val fetchMemberListUseCase: FetchMemberListUseCase,
+    private val createMemberUseCase: CreateMemberUseCase
+) : ViewModel() {
 
     var isLoading by mutableStateOf(false)
         private set
@@ -49,30 +55,24 @@ class MemberViewModel : ViewModel() {
         selectedMemberName = name
         selectedMemberGender = gender
         selectedMemberAge = calculateAge(birthday)
-        Log.d(TAG, "褰撳墠閫変腑鎴愬憳濮撳悕: $name")
-        Log.d(TAG, "褰撳墠閫変腑鎴愬憳鎬у埆: $gender")
+        Log.d(TAG, "Selected member: $name / $gender")
     }
 
     fun fetchPrimaryMember() {
-        Log.d(TAG, "寮€濮嬭幏鍙栦富鎴愬憳...")
         viewModelScope.launch {
             try {
                 isLoading = true
                 errorMessage = null
-
-                primaryMember = fetchPrimaryMemberUseCase()
-
-                if (primaryMember != null) {
-                    Log.d(TAG, "鑾峰彇涓绘垚鍛樻垚鍔? $primaryMember")
-                    if (selectedMemberName.isEmpty()) {
-                        selectedMemberName = primaryMember!!.name
-                    }
-                } else {
-                    errorMessage = "鑾峰彇涓绘垚鍛樺け璐?"
+                primaryMember = fetchPrimaryMemberUseCase()?.toDataModel()
+                if (primaryMember != null && selectedMemberName.isEmpty()) {
+                    selectedMemberName = primaryMember!!.name
+                }
+                if (primaryMember == null) {
+                    errorMessage = "获取主成员失败"
                 }
             } catch (e: Exception) {
-                errorMessage = "缃戠粶閿欒: ${e.localizedMessage}"
-                Log.e(TAG, "鑾峰彇涓绘垚鍛樺紓甯?", e)
+                errorMessage = "网络错误: ${e.localizedMessage}"
+                Log.e(TAG, "fetchPrimaryMember failed", e)
             } finally {
                 isLoading = false
             }
@@ -80,22 +80,17 @@ class MemberViewModel : ViewModel() {
     }
 
     fun fetchMemberList() {
-        Log.d(TAG, "寮€濮嬭幏鍙栨垚鍛樺垪琛?..")
         viewModelScope.launch {
             try {
                 isLoading = true
                 errorMessage = null
-
-                memberList = fetchMemberListUseCase()
-
-                if (memberList.isNotEmpty()) {
-                    Log.d(TAG, "鑾峰彇鎴愬憳鍒楄〃鎴愬姛: ${memberList.size} 涓垚鍛?")
-                } else {
-                    errorMessage = "鑾峰彇鎴愬憳鍒楄〃澶辫触"
+                memberList = fetchMemberListUseCase().map { it.toDataModel() }
+                if (memberList.isEmpty()) {
+                    errorMessage = "获取成员列表失败"
                 }
             } catch (e: Exception) {
-                errorMessage = "缃戠粶閿欒: ${e.localizedMessage}"
-                Log.e(TAG, "鑾峰彇鎴愬憳鍒楄〃寮傚父", e)
+                errorMessage = "网络错误: ${e.localizedMessage}"
+                Log.e(TAG, "fetchMemberList failed", e)
             } finally {
                 isLoading = false
             }
@@ -116,7 +111,7 @@ class MemberViewModel : ViewModel() {
         onSuccess: (CreateMemberResponse) -> Unit = {}
     ) {
         if (name.isBlank()) {
-            errorMessage = "濮撳悕涓嶈兘涓虹┖"
+            errorMessage = "姓名不能为空"
             return
         }
 
@@ -124,9 +119,12 @@ class MemberViewModel : ViewModel() {
             try {
                 isLoading = true
                 errorMessage = null
-
-                val response = createMemberUseCase(context, name, birthday, gender, avatarUri)
-
+                val result = createMemberUseCase(context, name, birthday, gender, avatarUri)
+                val response = CreateMemberResponse(
+                    code = result.code,
+                    msg = result.msg,
+                    data = result.member?.toDataModel()
+                )
                 if (response.code == 200) {
                     createSuccess = true
                     onSuccess(response)
@@ -135,16 +133,18 @@ class MemberViewModel : ViewModel() {
                     errorMessage = response.msg
                 }
             } catch (e: Exception) {
-                errorMessage = "缃戠粶閿欒: ${e.localizedMessage}"
+                errorMessage = "网络错误: ${e.localizedMessage}"
             } finally {
                 isLoading = false
             }
         }
     }
 
-    fun clearError() = run { errorMessage = null }
+    fun clearError() {
+        errorMessage = null
+    }
 
-    fun resetState() = run {
+    fun resetState() {
         createSuccess = false
         errorMessage = null
         isLoading = false

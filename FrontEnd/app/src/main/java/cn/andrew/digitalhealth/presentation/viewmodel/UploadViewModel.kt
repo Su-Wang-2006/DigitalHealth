@@ -7,11 +7,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cn.andrew.digitalhealth.di.AppGraph
+import cn.andrew.digitalhealth.core.util.FileUploadHelper
+import cn.andrew.digitalhealth.data.mapper.toDataModel
 import cn.andrew.digitalhealth.data.model.ArchiveItem
 import cn.andrew.digitalhealth.data.model.UploadTask
+import cn.andrew.digitalhealth.domain.usecase.archive.FetchArchivesUseCase
+import cn.andrew.digitalhealth.domain.usecase.archive.FetchReportDetailUseCase
+import cn.andrew.digitalhealth.domain.usecase.archive.UploadArchiveUseCase
 import cn.andrew.digitalhealth.presentation.view.common.ArchiveFile
-import cn.andrew.digitalhealth.core.util.FileUploadHelper
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,14 +24,16 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.util.UUID
+import javax.inject.Inject
 
 private const val TAG = "UploadViewModel"
 
-class UploadViewModel : ViewModel() {
-
-    private val uploadArchiveUseCase = AppGraph.uploadArchiveUseCase
-    private val fetchArchivesUseCase = AppGraph.fetchArchivesUseCase
-    private val fetchReportDetailUseCase = AppGraph.fetchReportDetailUseCase
+@HiltViewModel
+class UploadViewModel @Inject constructor(
+    private val uploadArchiveUseCase: UploadArchiveUseCase,
+    private val fetchArchivesUseCase: FetchArchivesUseCase,
+    private val fetchReportDetailUseCase: FetchReportDetailUseCase
+) : ViewModel() {
 
     var errorMessage by mutableStateOf<String?>(null)
     var isLoading by mutableStateOf(false)
@@ -55,14 +61,12 @@ class UploadViewModel : ViewModel() {
         onFinishRoute: () -> Unit
     ) {
         if (files.isEmpty()) {
-            errorMessage = "璇峰厛娣诲姞妗ｆ鍥剧墖"
+            errorMessage = "请先添加档案图片"
             return
         }
 
         val taskId = UUID.randomUUID().toString()
-        val newTask = UploadTask(id = taskId, memberName = memberName)
-        _uploadTasks.value = _uploadTasks.value + newTask
-
+        _uploadTasks.value = _uploadTasks.value + UploadTask(id = taskId, memberName = memberName)
         onFinishRoute()
 
         viewModelScope.launch(Dispatchers.IO) {
@@ -73,8 +77,7 @@ class UploadViewModel : ViewModel() {
                 val fileParts = files.mapNotNull { archiveFile ->
                     FileUploadHelper.uriToMultipartPart(context, archiveFile.uri, "files")
                 }
-
-                if (fileParts.isEmpty()) throw Exception("鍥剧墖澶勭悊澶辫触")
+                if (fileParts.isEmpty()) throw IllegalStateException("图片处理失败")
 
                 val response = uploadArchiveUseCase(
                     memberId = memberIdPart,
@@ -84,17 +87,15 @@ class UploadViewModel : ViewModel() {
                 )
 
                 if (response.code == 200) {
-                    Log.d(TAG, "鍚庡彴涓婁紶鎴愬姛: taskId=$taskId")
                     _uploadTasks.value = _uploadTasks.value.filter { it.id != taskId }
                     fetchArchives(memberId)
                 } else {
-                    throw Exception(response.msg)
+                    throw IllegalStateException(response.msg)
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "鍚庡彴涓婁紶澶辫触", e)
+                Log.e(TAG, "uploadArchives failed", e)
                 _uploadTasks.value = _uploadTasks.value.map {
-                    if (it.id == taskId) it.copy(isUploading = false, isError = true, errorMsg = e.message)
-                    else it
+                    if (it.id == taskId) it.copy(isUploading = false, isError = true, errorMsg = e.message) else it
                 }
             }
         }
@@ -109,20 +110,12 @@ class UploadViewModel : ViewModel() {
             try {
                 isLoading = true
                 errorMessage = null
-
-                archiveList = fetchArchivesUseCase(memberId)
-
-                Log.d("UploadVM", "==== 妗ｆ鏁版嵁宸插姞杞?====")
-                Log.d("UploadVM", "鏁伴噺: ${archiveList.size}")
-
-                if (archiveList.isNotEmpty()) {
-                    Log.d(TAG, "鑾峰彇妗ｆ鍒楄〃鎴愬姛锛屾暟閲? ${archiveList.size}")
-                } else {
-                    errorMessage = "鑾峰彇妗ｆ鍒楄〃澶辫触"
-                    archiveList = emptyList()
+                archiveList = fetchArchivesUseCase(memberId).map { it.toDataModel() }
+                if (archiveList.isEmpty()) {
+                    errorMessage = "获取档案列表失败"
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "鑾峰彇鍒楄〃寮傚父", e)
+                Log.e(TAG, "fetchArchives failed", e)
                 archiveList = emptyList()
             } finally {
                 isLoading = false
@@ -135,20 +128,17 @@ class UploadViewModel : ViewModel() {
             isAnalyzing = true
             errorMessage = null
             try {
-                Log.d(TAG, "鑾峰彇鎶ュ憡璇︽儏: reportId=$reportId")
                 val item = fetchReportDetailUseCase(reportId)
-
                 if (item != null) {
-                    selectedArchiveItem = item
+                    selectedArchiveItem = item.toDataModel()
                     aiResult = item.aiSummary
                     structuredDataFormatted = formatStructuredData(item.structuredData)
-                    Log.d(TAG, "鑾峰彇璇︽儏鎴愬姛: aiSummary=${item.aiSummary?.take(50)}...")
                 } else {
-                    errorMessage = "鑾峰彇璇︽儏澶辫触"
+                    errorMessage = "获取详情失败"
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "鑾峰彇璇︽儏寮傚父", e)
-                errorMessage = "鑾峰彇璇︽儏澶辫触: ${e.message}"
+                Log.e(TAG, "fetchReportDetail failed", e)
+                errorMessage = "获取详情失败: ${e.message}"
             } finally {
                 isAnalyzing = false
             }
@@ -156,7 +146,7 @@ class UploadViewModel : ViewModel() {
     }
 
     private fun formatStructuredData(jsonString: String?): String {
-        if (jsonString.isNullOrEmpty()) return "鏆傛棤缁撴瀯鍖栨暟鎹?"
+        if (jsonString.isNullOrEmpty()) return "暂无结构化数据"
         return try {
             JSONObject(jsonString).toString(2)
         } catch (_: Exception) {

@@ -5,11 +5,19 @@ import android.net.Uri
 import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cn.andrew.digitalhealth.presentation.view.chat.AudioPlayer
-import cn.andrew.digitalhealth.di.AppGraph
+import cn.andrew.digitalhealth.core.network.RetrofitClient
+import cn.andrew.digitalhealth.data.mapper.toDataModel
 import cn.andrew.digitalhealth.data.model.ChatSessionSummary
 import cn.andrew.digitalhealth.data.model.ChatTextRequest
-import cn.andrew.digitalhealth.core.network.RetrofitClient
+import cn.andrew.digitalhealth.domain.usecase.chat.EnsureChatSessionUseCase
+import cn.andrew.digitalhealth.domain.usecase.chat.GetChatSessionMessagesUseCase
+import cn.andrew.digitalhealth.domain.usecase.chat.ObserveChatSessionsUseCase
+import cn.andrew.digitalhealth.domain.usecase.chat.SaveChatMessageUseCase
+import cn.andrew.digitalhealth.domain.usecase.chat.SendChatPhotoUseCase
+import cn.andrew.digitalhealth.domain.usecase.chat.SendChatTextUseCase
+import cn.andrew.digitalhealth.domain.usecase.chat.SendChatVoiceFileUseCase
+import cn.andrew.digitalhealth.presentation.view.chat.AudioPlayer
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +29,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
+import javax.inject.Inject
 
 data class ChatMessage(
     val id: String = UUID.randomUUID().toString(),
@@ -35,15 +44,17 @@ data class ChatMessage(
     val playProgress: Float = 0f
 )
 
-class ChatViewModel : ViewModel() {
+@HiltViewModel
+class ChatViewModel @Inject constructor(
+    private val observeChatSessionsUseCase: ObserveChatSessionsUseCase,
+    private val getChatSessionMessagesUseCase: GetChatSessionMessagesUseCase,
+    private val ensureChatSessionUseCase: EnsureChatSessionUseCase,
+    private val saveChatMessageUseCase: SaveChatMessageUseCase,
+    private val sendChatTextUseCase: SendChatTextUseCase,
+    private val sendChatVoiceFileUseCase: SendChatVoiceFileUseCase,
+    private val sendChatPhotoUseCase: SendChatPhotoUseCase
+) : ViewModel() {
 
-    private val observeChatSessionsUseCase = AppGraph.observeChatSessionsUseCase
-    private val getChatSessionMessagesUseCase = AppGraph.getChatSessionMessagesUseCase
-    private val ensureChatSessionUseCase = AppGraph.ensureChatSessionUseCase
-    private val saveChatMessageUseCase = AppGraph.saveChatMessageUseCase
-    private val sendChatTextUseCase = AppGraph.sendChatTextUseCase
-    private val sendChatVoiceFileUseCase = AppGraph.sendChatVoiceFileUseCase
-    private val sendChatPhotoUseCase = AppGraph.sendChatPhotoUseCase
     private val baseUrl = RetrofitClient.BASE_URL
 
     var currentSessionId = UUID.randomUUID().toString()
@@ -68,10 +79,7 @@ class ChatViewModel : ViewModel() {
     init {
         observeSessions()
         viewModelScope.launch {
-            switchSession(
-                sessionId = currentSessionId,
-                welcomeText = DEFAULT_WELCOME_TEXT
-            )
+            switchSession(currentSessionId, DEFAULT_WELCOME_TEXT)
         }
     }
 
@@ -81,13 +89,13 @@ class ChatViewModel : ViewModel() {
     ) {
         currentSessionId = sessionId
         viewModelScope.launch {
-            val cached = getChatSessionMessagesUseCase(sessionId)
+            val cached = getChatSessionMessagesUseCase(sessionId).map { it.toPresentation() }
             messages.clear()
             if (cached.isEmpty()) {
                 val welcomeMessage = ChatMessage(text = welcomeText, isUser = false)
                 messages.add(welcomeMessage)
                 ensureChatSessionUseCase(sessionId, DEFAULT_SESSION_TITLE)
-                saveChatMessageUseCase(sessionId, welcomeMessage)
+                saveChatMessageUseCase(sessionId, welcomeMessage.toDomain())
             } else {
                 messages.addAll(cached)
             }
@@ -96,37 +104,27 @@ class ChatViewModel : ViewModel() {
 
     fun sendTextMessage(text: String) {
         if (text.isBlank()) return
-
         val userMessage = ChatMessage(text = text, isUser = true)
         messages.add(userMessage)
 
         viewModelScope.launch {
             _isAiThinking.value = true
             try {
-                saveChatMessageUseCase(currentSessionId, userMessage)
-                val request = ChatTextRequest(sessionId = currentSessionId, message = text)
-                val response = sendChatTextUseCase(request)
-
+                saveChatMessageUseCase(currentSessionId, userMessage.toDomain())
+                val response = sendChatTextUseCase(ChatTextRequest(currentSessionId, text))
                 if (response.code == 200 && response.data != null) {
                     val replyMessage = ChatMessage(text = response.data.reply, isUser = false)
                     messages.add(replyMessage)
-                    saveChatMessageUseCase(currentSessionId, replyMessage)
+                    saveChatMessageUseCase(currentSessionId, replyMessage.toDomain())
                 } else {
-                    val errorMessage = ChatMessage(
-                        text = "服务异常：${response.message}",
-                        isUser = false
-                    )
+                    val errorMessage = ChatMessage(text = "服务异常：${response.message}", isUser = false)
                     messages.add(errorMessage)
-                    saveChatMessageUseCase(currentSessionId, errorMessage)
+                    saveChatMessageUseCase(currentSessionId, errorMessage.toDomain())
                 }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                val errorMessage = ChatMessage(
-                    text = "网络请求失败，请检查网络设置。",
-                    isUser = false
-                )
+            } catch (_: Exception) {
+                val errorMessage = ChatMessage(text = "网络请求失败，请检查网络设置。", isUser = false)
                 messages.add(errorMessage)
-                saveChatMessageUseCase(currentSessionId, errorMessage)
+                saveChatMessageUseCase(currentSessionId, errorMessage.toDomain())
             } finally {
                 _isAiThinking.value = false
             }
@@ -146,8 +144,7 @@ class ChatViewModel : ViewModel() {
         viewModelScope.launch {
             _isAiThinking.value = true
             try {
-                saveChatMessageUseCase(currentSessionId, userVoiceMessage)
-
+                saveChatMessageUseCase(currentSessionId, userVoiceMessage.toDomain())
                 val requestFile = audioFile.asRequestBody("audio/m4a".toMediaTypeOrNull())
                 val body = MultipartBody.Part.createFormData("file", audioFile.name, requestFile)
                 val sessionBody = currentSessionId.toRequestBody("text/plain".toMediaTypeOrNull())
@@ -155,35 +152,22 @@ class ChatViewModel : ViewModel() {
 
                 if (response.code == 200 && response.data != null) {
                     val transcript = response.data.transcript ?: "语音识别失败"
-                    val transcriptMessage = ChatMessage(
-                        text = "\"$transcript\"",
-                        isUser = true
-                    )
+                    val transcriptMessage = ChatMessage(text = "\"$transcript\"", isUser = true)
                     messages.add(transcriptMessage)
-                    saveChatMessageUseCase(currentSessionId, transcriptMessage)
+                    saveChatMessageUseCase(currentSessionId, transcriptMessage.toDomain())
 
-                    val replyMessage = ChatMessage(
-                        text = response.data.reply,
-                        isUser = false
-                    )
+                    val replyMessage = ChatMessage(text = response.data.reply, isUser = false)
                     messages.add(replyMessage)
-                    saveChatMessageUseCase(currentSessionId, replyMessage)
+                    saveChatMessageUseCase(currentSessionId, replyMessage.toDomain())
                 } else {
-                    val errorMessage = ChatMessage(
-                        text = "语音识别失败：${response.message}",
-                        isUser = false
-                    )
+                    val errorMessage = ChatMessage(text = "语音识别失败：${response.message}", isUser = false)
                     messages.add(errorMessage)
-                    saveChatMessageUseCase(currentSessionId, errorMessage)
+                    saveChatMessageUseCase(currentSessionId, errorMessage.toDomain())
                 }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                val errorMessage = ChatMessage(
-                    text = "语音上传失败，请检查网络。",
-                    isUser = false
-                )
+            } catch (_: Exception) {
+                val errorMessage = ChatMessage(text = "语音上传失败，请检查网络。", isUser = false)
                 messages.add(errorMessage)
-                saveChatMessageUseCase(currentSessionId, errorMessage)
+                saveChatMessageUseCase(currentSessionId, errorMessage.toDomain())
             } finally {
                 _isAiThinking.value = false
             }
@@ -202,8 +186,7 @@ class ChatViewModel : ViewModel() {
         viewModelScope.launch {
             _isAiThinking.value = true
             try {
-                saveChatMessageUseCase(currentSessionId, userImageMessage)
-
+                saveChatMessageUseCase(currentSessionId, userImageMessage.toDomain())
                 val file = uriToFile(context, uri)
                 if (file == null) {
                     updateMessage(userImageMessage, "[$reportType] 图片读取失败，请重试。")
@@ -217,22 +200,14 @@ class ChatViewModel : ViewModel() {
                 val response = sendChatPhotoUseCase(sessionBody, typeBody, body)
 
                 if (response.code == 200 && response.data != null) {
-                    response.data.imageUrl?.let { serverImageUrl ->
-                        val fullImageUrl = buildFullImageUrl(serverImageUrl)
-                        updateMessage(userImageMessage, "[$reportType]", fullImageUrl)
-                    }
-
-                    val replyMessage = ChatMessage(
-                        text = response.data.reply,
-                        isUser = false
-                    )
+                    response.data.imageUrl?.let { updateMessage(userImageMessage, "[$reportType]", buildFullImageUrl(it)) }
+                    val replyMessage = ChatMessage(text = response.data.reply, isUser = false)
                     messages.add(replyMessage)
-                    saveChatMessageUseCase(currentSessionId, replyMessage)
+                    saveChatMessageUseCase(currentSessionId, replyMessage.toDomain())
                 } else {
                     updateMessage(userImageMessage, "[$reportType] 解读失败：${response.message}")
                 }
-            } catch (e: Exception) {
-                e.printStackTrace()
+            } catch (_: Exception) {
                 updateMessage(userImageMessage, "[$reportType] 图片上传失败，请检查网络或图片格式。")
             } finally {
                 _isAiThinking.value = false
@@ -243,7 +218,7 @@ class ChatViewModel : ViewModel() {
     private fun observeSessions() {
         viewModelScope.launch {
             observeChatSessionsUseCase().collect { sessions ->
-                _sessionSummaries.value = sessions
+                _sessionSummaries.value = sessions.map { it.toDataModel() }
             }
         }
     }
@@ -259,12 +234,9 @@ class ChatViewModel : ViewModel() {
     private fun updateMessage(oldMessage: ChatMessage, text: String, imageUrl: String? = null) {
         val index = messages.indexOf(oldMessage)
         if (index != -1) {
-            messages[index] = oldMessage.copy(
-                text = text,
-                imageUrl = imageUrl ?: oldMessage.imageUrl
-            )
+            messages[index] = oldMessage.copy(text = text, imageUrl = imageUrl ?: oldMessage.imageUrl)
             viewModelScope.launch {
-                saveChatMessageUseCase(currentSessionId, messages[index])
+                saveChatMessageUseCase(currentSessionId, messages[index].toDomain())
             }
         }
     }
@@ -272,15 +244,13 @@ class ChatViewModel : ViewModel() {
     private fun uriToFile(context: Context, uri: Uri): File? {
         return try {
             val inputStream = context.contentResolver.openInputStream(uri) ?: return null
-            val fileName = "chat_upload_${System.currentTimeMillis()}.jpg"
-            val file = File(context.cacheDir, fileName)
+            val file = File(context.cacheDir, "chat_upload_${System.currentTimeMillis()}.jpg")
             val outputStream = FileOutputStream(file)
             inputStream.copyTo(outputStream)
             inputStream.close()
             outputStream.close()
             file
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (_: Exception) {
             null
         }
     }
@@ -298,18 +268,13 @@ class ChatViewModel : ViewModel() {
         }
 
         audioPlayer.stop()
-        _playingMessageId.value?.let { prevId ->
-            updateMessagePlayingState(prevId, false, 0f)
-        }
-
+        _playingMessageId.value?.let { updateMessagePlayingState(it, false, 0f) }
         _playingMessageId.value = message.id
         updateMessagePlayingState(message.id, true, 0f)
 
         audioPlayer.play(
             file = file,
-            onProgress = { progress ->
-                updateMessagePlayingState(message.id, true, progress)
-            },
+            onProgress = { progress -> updateMessagePlayingState(message.id, true, progress) },
             onComplete = {
                 updateMessagePlayingState(message.id, false, 0f)
                 _playingMessageId.value = null
@@ -324,21 +289,14 @@ class ChatViewModel : ViewModel() {
     private fun updateMessagePlayingState(messageId: String, isPlaying: Boolean, progress: Float) {
         val index = messages.indexOfFirst { it.id == messageId }
         if (index != -1) {
-            val oldMessage = messages[index]
-            messages[index] = oldMessage.copy(
-                isPlaying = isPlaying,
-                playProgress = progress
-            )
+            messages[index] = messages[index].copy(isPlaying = isPlaying, playProgress = progress)
         }
     }
 
     fun clearVoiceFiles() {
-        messages.filter { it.isVoice && it.voiceFilePath != null }
-            .forEach { message ->
-                message.voiceFilePath?.let { path ->
-                    File(path).delete()
-                }
-            }
+        messages.filter { it.isVoice && it.voiceFilePath != null }.forEach { message ->
+            message.voiceFilePath?.let { File(it).delete() }
+        }
     }
 
     override fun onCleared() {
@@ -352,3 +310,30 @@ class ChatViewModel : ViewModel() {
         const val DEFAULT_WELCOME_TEXT = "新的对话已开启，请随时提问。"
     }
 }
+
+private fun cn.andrew.digitalhealth.domain.entity.ChatMessage.toPresentation(): ChatMessage = ChatMessage(
+    id = id,
+    text = text,
+    isUser = isUser,
+    imageUrl = imageUrl,
+    isImage = isImage,
+    isVoice = isVoice,
+    voiceDuration = voiceDuration,
+    voiceFilePath = voiceFilePath,
+    isPlaying = isPlaying,
+    playProgress = playProgress
+)
+
+private fun ChatMessage.toDomain(): cn.andrew.digitalhealth.domain.entity.ChatMessage =
+    cn.andrew.digitalhealth.domain.entity.ChatMessage(
+        id = id,
+        text = text,
+        isUser = isUser,
+        imageUrl = imageUrl,
+        isImage = isImage,
+        isVoice = isVoice,
+        voiceDuration = voiceDuration,
+        voiceFilePath = voiceFilePath,
+        isPlaying = isPlaying,
+        playProgress = playProgress
+    )

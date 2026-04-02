@@ -6,8 +6,9 @@ import cn.andrew.digitalhealth.data.model.MemberListResponse
 import cn.andrew.digitalhealth.data.model.PrimaryMemberResponse
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
+import javax.inject.Inject
 
-class MemberRemoteDataSource(
+class MemberRemoteDataSource @Inject constructor(
     private val apiService: ApiService
 ) {
     suspend fun getPrimaryMember(): PrimaryMemberResponse = apiService.getPrimaryMember()

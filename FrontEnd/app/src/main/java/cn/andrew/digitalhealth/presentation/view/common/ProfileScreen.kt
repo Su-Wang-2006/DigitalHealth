@@ -27,7 +27,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import cn.andrew.digitalhealth.data.model.MemberItem
@@ -39,7 +39,7 @@ import cn.andrew.digitalhealth.core.network.RetrofitClient.BASE_URL
 @Composable
 fun ProfilePageScreen(
     navController: NavController,
-    memberViewModel: MemberViewModel = viewModel()
+    memberViewModel: MemberViewModel = hiltViewModel()
 ) {
     var showCameraPopup by remember { mutableStateOf(false) }
     val context = LocalContext.current

@@ -7,8 +7,9 @@ import cn.andrew.digitalhealth.data.model.ChatTextRequest
 import cn.andrew.digitalhealth.data.model.ChatVoiceResponse
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
+import javax.inject.Inject
 
-class ChatRemoteDataSource(
+class ChatRemoteDataSource @Inject constructor(
     private val apiService: ApiService
 ) {
     suspend fun sendTextMessage(request: ChatTextRequest): ChatBaseResponse<ChatReplyData> =

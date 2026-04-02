@@ -4,8 +4,9 @@ import cn.andrew.digitalhealth.data.model.LoginResponse
 import cn.andrew.digitalhealth.data.model.RegisterResponse
 import cn.andrew.digitalhealth.data.datasource.remote.AuthRemoteDataSource
 import cn.andrew.digitalhealth.domain.repository.AuthRepository
+import javax.inject.Inject
 
-class AuthRepositoryImpl(
+class AuthRepositoryImpl @Inject constructor(
     private val remoteDataSource: AuthRemoteDataSource
 ) : AuthRepository {
 

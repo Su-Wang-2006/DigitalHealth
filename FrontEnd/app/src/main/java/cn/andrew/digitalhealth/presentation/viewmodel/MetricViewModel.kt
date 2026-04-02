@@ -2,21 +2,26 @@ package cn.andrew.digitalhealth.presentation.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cn.andrew.digitalhealth.di.AppGraph
 import cn.andrew.digitalhealth.data.model.EditCategory
 import cn.andrew.digitalhealth.data.model.EditMetricItem
 import cn.andrew.digitalhealth.data.model.MetricItem
 import cn.andrew.digitalhealth.data.model.MetricValue
+import cn.andrew.digitalhealth.domain.entity.Metric
+import cn.andrew.digitalhealth.domain.usecase.metric.FetchMemberMetricsUseCase
 import cn.andrew.digitalhealth.presentation.view.metric.MetricItemDto
+import cn.andrew.digitalhealth.presentation.view.metric.MetricValueDto
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
-class MetricViewModel : ViewModel() {
-
-    private val fetchMemberMetricsUseCase = AppGraph.fetchMemberMetricsUseCase
+@HiltViewModel
+class MetricViewModel @Inject constructor(
+    private val fetchMemberMetricsUseCase: FetchMemberMetricsUseCase
+) : ViewModel() {
 
     private val _metricsList = MutableStateFlow<List<MetricItem>>(emptyList())
     val metricsList: StateFlow<List<MetricItem>> = _metricsList.asStateFlow()
@@ -30,6 +35,8 @@ class MetricViewModel : ViewModel() {
     private val _selectedCategoryIndex = MutableStateFlow(0)
     val selectedCategoryIndex: StateFlow<Int> = _selectedCategoryIndex.asStateFlow()
 
+    private var cachedDomainMetrics: List<Metric> = emptyList()
+
     init {
         loadEditMockData()
     }
@@ -38,9 +45,11 @@ class MetricViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 val items = fetchMemberMetricsUseCase(memberId, limit)
-                _rawMetricsList.value = items
+                cachedDomainMetrics = items
+                _rawMetricsList.value = items.map { it.toDto() }
                 _metricsList.value = buildSelectedMetricCards(items)
             } catch (_: Exception) {
+                cachedDomainMetrics = emptyList()
                 _metricsList.value = emptyList()
                 _rawMetricsList.value = emptyList()
             }
@@ -50,7 +59,9 @@ class MetricViewModel : ViewModel() {
     private fun loadEditMockData() {
         _editCategories.value = listOf(
             EditCategory(
-                id = "1", name = "血管", items = listOf(
+                id = "1",
+                name = "血管",
+                items = listOf(
                     EditMetricItem("1-1", "血糖mmol/L", true),
                     EditMetricItem("1-2", "血压mmHg", true),
                     EditMetricItem("1-3", "血氧（%）", true),
@@ -58,14 +69,10 @@ class MetricViewModel : ViewModel() {
                     EditMetricItem("1-5", "体温(℃)", false)
                 )
             ),
-            EditCategory(
-                id = "2",
-                name = "肾脏",
-                items = listOf(EditMetricItem("2-1", "尿酸", false))
-            ),
-            EditCategory(id = "3", name = "肝脏", items = emptyList()),
-            EditCategory(id = "4", name = "胃部", items = emptyList()),
-            EditCategory(id = "5", name = "胆囊", items = emptyList())
+            EditCategory("2", "肾脏", listOf(EditMetricItem("2-1", "尿酸", false))),
+            EditCategory("3", "肝脏", emptyList()),
+            EditCategory("4", "胃部", emptyList()),
+            EditCategory("5", "胆囊", emptyList())
         )
     }
 
@@ -74,15 +81,13 @@ class MetricViewModel : ViewModel() {
     }
 
     fun toggleMetricSelection(categoryId: String, itemId: String) {
-        _editCategories.update { currentCategories ->
-            currentCategories.map { category ->
+        _editCategories.update { categories ->
+            categories.map { category ->
                 if (category.id == categoryId) {
                     category.copy(items = category.items.map { item ->
                         if (item.id == itemId) item.copy(isSelected = !item.isSelected) else item
                     })
-                } else {
-                    category
-                }
+                } else category
             }
         }
         refreshMetricCards()
@@ -92,90 +97,73 @@ class MetricViewModel : ViewModel() {
         refreshMetricCards()
     }
 
-    private fun buildSelectedMetricCards(items: List<MetricItemDto>): List<MetricItem> {
+    private fun buildSelectedMetricCards(items: List<Metric>): List<MetricItem> {
         return selectedMetricConfigs().map { config ->
-            if (config.title == "血压") {
-                buildBloodPressureCard(items, config)
-            } else {
-                buildRegularMetricCard(items, config)
-            }
+            if (config.title == "血压") buildBloodPressureCard(items, config)
+            else buildRegularMetricCard(items, config)
         }
     }
 
     private fun selectedMetricConfigs(): List<SelectedMetricConfig> {
-        return _editCategories.value
-            .flatMap { category -> category.items }
-            .filter { it.isSelected }
-            .map { item ->
-                when {
-                    item.name.startsWith("血糖") -> SelectedMetricConfig("血糖", "mmol/L")
-                    item.name.startsWith("血压") -> SelectedMetricConfig("血压", "mmHg")
-                    item.name.startsWith("血氧") -> SelectedMetricConfig("血氧", "%")
-                    item.name.startsWith("心率") -> SelectedMetricConfig("心率", "")
-                    item.name.startsWith("体温") -> SelectedMetricConfig("体温", "℃")
-                    else -> SelectedMetricConfig(item.name, "")
-                }
+        return _editCategories.value.flatMap { it.items }.filter { it.isSelected }.map { item ->
+            when {
+                item.name.startsWith("血糖") -> SelectedMetricConfig("血糖", "mmol/L")
+                item.name.startsWith("血压") -> SelectedMetricConfig("血压", "mmHg")
+                item.name.startsWith("血氧") -> SelectedMetricConfig("血氧", "%")
+                item.name.startsWith("心率") -> SelectedMetricConfig("心率", "")
+                item.name.startsWith("体温") -> SelectedMetricConfig("体温", "℃")
+                else -> SelectedMetricConfig(item.name, "")
             }
+        }
     }
 
-    private fun buildRegularMetricCard(
-        items: List<MetricItemDto>,
-        config: SelectedMetricConfig
-    ): MetricItem {
-        val dto = items.find { it.metricName == config.title }
-        val values = dto?.values.orEmpty().take(2).map { v ->
-            MetricValue(
-                label = v.time?.take(10) ?: "",
-                value = v.value ?: "-"
-            )
-        }.ifEmpty {
-            listOf(MetricValue(label = "", value = "-"))
-        }
+    private fun buildRegularMetricCard(items: List<Metric>, config: SelectedMetricConfig): MetricItem {
+        val metric = items.find { it.title == config.title }
+        val values = metric?.values.orEmpty().take(2).map { MetricValue(it.label, it.value) }
+            .ifEmpty { listOf(MetricValue("", "-")) }
 
         return MetricItem(
             title = config.title,
-            unit = dto?.unit ?: config.defaultUnit,
+            unit = metric?.unit?.ifEmpty { config.defaultUnit } ?: config.defaultUnit,
             values = values
         )
     }
 
-    private fun buildBloodPressureCard(
-        items: List<MetricItemDto>,
-        config: SelectedMetricConfig
-    ): MetricItem {
-        val systolic = items.find { it.metricName == "收缩压" }
-        val diastolic = items.find { it.metricName == "舒张压" }
-        val pointCount = minOf(
-            maxOf(systolic?.values?.size ?: 0, diastolic?.values?.size ?: 0, 1),
-            2
-        )
+    private fun buildBloodPressureCard(items: List<Metric>, config: SelectedMetricConfig): MetricItem {
+        val systolic = items.find { it.title == "收缩压" }
+        val diastolic = items.find { it.title == "舒张压" }
+        val pointCount = minOf(maxOf(systolic?.values?.size ?: 0, diastolic?.values?.size ?: 0, 1), 2)
 
         val values = (0 until pointCount).map { index ->
             val sysValue = systolic?.values?.getOrNull(index)?.value ?: "-"
             val diaValue = diastolic?.values?.getOrNull(index)?.value ?: "-"
-            val label = systolic?.values?.getOrNull(index)?.time?.take(10)
-                ?: diastolic?.values?.getOrNull(index)?.time?.take(10)
+            val label = systolic?.values?.getOrNull(index)?.label
+                ?: diastolic?.values?.getOrNull(index)?.label
                 ?: ""
-
-            MetricValue(
-                label = label,
-                value = "${sysValue}/${diaValue}"
-            )
+            MetricValue(label, "$sysValue/$diaValue")
         }
 
         return MetricItem(
             title = config.title,
-            unit = systolic?.unit ?: diastolic?.unit ?: config.defaultUnit,
+            unit = systolic?.unit?.ifEmpty { config.defaultUnit }
+                ?: diastolic?.unit?.ifEmpty { config.defaultUnit }
+                ?: config.defaultUnit,
             values = values
         )
     }
+
+    private fun refreshMetricCards() {
+        _metricsList.value = buildSelectedMetricCards(cachedDomainMetrics)
+    }
+
+    private fun Metric.toDto(): MetricItemDto = MetricItemDto(
+        metricName = title,
+        unit = unit,
+        values = values.map { MetricValueDto(value = it.value, time = it.label) }
+    )
 
     private data class SelectedMetricConfig(
         val title: String,
         val defaultUnit: String
     )
-
-    private fun refreshMetricCards() {
-        _metricsList.value = buildSelectedMetricCards(_rawMetricsList.value)
-    }
 }

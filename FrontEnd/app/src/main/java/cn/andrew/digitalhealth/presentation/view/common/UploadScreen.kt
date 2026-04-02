@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil.compose.AsyncImage
 import cn.andrew.digitalhealth.presentation.viewmodel.UploadViewModel
 import cn.andrew.digitalhealth.presentation.viewmodel.MemberViewModel
@@ -65,8 +65,8 @@ enum class ReportType(val displayName: String) {
 fun UploadArchiveScreen(
     initialUri: Uri? = null,
     onBack: () -> Unit,
-    uploadViewModel: UploadViewModel = viewModel(),
-    memberViewModel: MemberViewModel = viewModel()
+    uploadViewModel: UploadViewModel = hiltViewModel(),
+    memberViewModel: MemberViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
 

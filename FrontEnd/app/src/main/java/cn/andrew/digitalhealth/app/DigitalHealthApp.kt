@@ -1,13 +1,7 @@
-﻿package cn.andrew.digitalhealth.app
+package cn.andrew.digitalhealth.app
 
 import android.app.Application
-import cn.andrew.digitalhealth.di.AppGraph
+import dagger.hilt.android.HiltAndroidApp
 
-class DigitalHealthApp : Application() {
-    override fun onCreate() {
-        super.onCreate()
-        AppGraph.initialize(this)
-    }
-}
-
-
+@HiltAndroidApp
+class DigitalHealthApp : Application()

@@ -2,19 +2,19 @@
 
 import cn.andrew.digitalhealth.data.model.ChatBaseResponse
 import cn.andrew.digitalhealth.data.model.ChatReplyData
-import cn.andrew.digitalhealth.data.model.ChatSessionSummary
 import cn.andrew.digitalhealth.data.model.ChatTextRequest
 import cn.andrew.digitalhealth.data.model.ChatVoiceResponse
-import cn.andrew.digitalhealth.presentation.viewmodel.ChatMessage
+import cn.andrew.digitalhealth.domain.entity.ChatMessage
+import cn.andrew.digitalhealth.domain.entity.ChatSession
 import kotlinx.coroutines.flow.Flow
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 
 interface ChatRepository {
     fun observeSession(sessionId: String): Flow<List<ChatMessage>>
-    fun observeSessions(): Flow<List<ChatSessionSummary>>
+    fun observeSessions(): Flow<List<ChatSession>>
     suspend fun getSessionMessages(sessionId: String): List<ChatMessage>
-    suspend fun getSessions(): List<ChatSessionSummary>
+    suspend fun getSessions(): List<ChatSession>
     suspend fun ensureSession(sessionId: String, title: String, createdAt: Long = System.currentTimeMillis())
     suspend fun saveMessage(sessionId: String, message: ChatMessage)
     suspend fun replaceSessionMessages(sessionId: String, messages: List<ChatMessage>)

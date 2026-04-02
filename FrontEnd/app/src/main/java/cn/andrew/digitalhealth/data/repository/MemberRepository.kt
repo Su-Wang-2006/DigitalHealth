@@ -4,10 +4,11 @@ import android.content.Context
 import android.net.Uri
 import cn.andrew.digitalhealth.data.datasource.local.MemberLocalDataSource
 import cn.andrew.digitalhealth.data.datasource.remote.MemberRemoteDataSource
-import cn.andrew.digitalhealth.data.local.mapper.toEntity
-import cn.andrew.digitalhealth.data.local.mapper.toModel
-import cn.andrew.digitalhealth.data.model.CreateMemberResponse
-import cn.andrew.digitalhealth.data.model.MemberItem
+import cn.andrew.digitalhealth.data.mapper.toDataModel
+import cn.andrew.digitalhealth.data.mapper.toDomain
+import cn.andrew.digitalhealth.data.mapper.toLocalEntity
+import cn.andrew.digitalhealth.domain.entity.Member
+import cn.andrew.digitalhealth.domain.repository.MemberCreationResult
 import cn.andrew.digitalhealth.domain.repository.MemberRepository as MemberRepositoryContract
 import cn.andrew.digitalhealth.core.util.FileUploadHelper
 import kotlinx.coroutines.flow.Flow
@@ -15,45 +16,46 @@ import kotlinx.coroutines.flow.map
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import javax.inject.Inject
 
-class MemberRepository(
+class MemberRepository @Inject constructor(
     private val remoteDataSource: MemberRemoteDataSource,
     private val localDataSource: MemberLocalDataSource
 ) : MemberRepositoryContract {
 
-    override fun observeMembers(): Flow<List<MemberItem>> {
-        return localDataSource.observeAll().map { list -> list.map { it.toModel() } }
+    override fun observeMembers(): Flow<List<Member>> {
+        return localDataSource.observeAll().map { list -> list.map { it.toDomain() } }
     }
 
-    override suspend fun fetchPrimaryMember(): MemberItem? {
+    override suspend fun fetchPrimaryMember(): Member? {
         return try {
             val response = remoteDataSource.getPrimaryMember()
             val member = response.data
             if (response.code == 200 && member != null) {
-                localDataSource.upsert(member.toEntity())
-                member
+                localDataSource.upsert(member.toDomain().toLocalEntity())
+                member.toDomain()
             } else {
-                localDataSource.getAll().firstOrNull()?.toModel()
+                localDataSource.getAll().firstOrNull()?.toDomain()
             }
         } catch (_: Exception) {
-            localDataSource.getAll().firstOrNull()?.toModel()
+            localDataSource.getAll().firstOrNull()?.toDomain()
         }
     }
 
-    override suspend fun fetchMemberList(): List<MemberItem> {
+    override suspend fun fetchMemberList(): List<Member> {
         return try {
             val response = remoteDataSource.getMemberList()
             if (response.code == 200) {
-                val members = response.data.orEmpty()
+                val members = response.data.orEmpty().map { it.toDomain() }
                 if (members.isNotEmpty()) {
-                    localDataSource.upsertAll(members.map { it.toEntity() })
+                    localDataSource.upsertAll(members.map { it.toLocalEntity() })
                 }
                 members
             } else {
-                localDataSource.getAll().map { it.toModel() }
+                localDataSource.getAll().map { it.toDomain() }
             }
         } catch (_: Exception) {
-            localDataSource.getAll().map { it.toModel() }
+            localDataSource.getAll().map { it.toDomain() }
         }
     }
 
@@ -63,7 +65,7 @@ class MemberRepository(
         birthday: String,
         gender: String,
         avatarUri: String?
-    ): CreateMemberResponse {
+    ): MemberCreationResult {
         val namePart = name.toRequestBody("text/plain".toMediaTypeOrNull())
         val birthdayPart = birthday.toRequestBody("text/plain".toMediaTypeOrNull())
         val genderPart = gender.toRequestBody("text/plain".toMediaTypeOrNull())
@@ -82,10 +84,14 @@ class MemberRepository(
         )
 
         if (response.code == 200 && response.data != null) {
-            localDataSource.upsert(response.data.toEntity())
+            localDataSource.upsert(response.data.toDomain().toLocalEntity())
         }
 
-        return response
+        return MemberCreationResult(
+            code = response.code,
+            msg = response.msg,
+            member = response.data?.toDomain()
+        )
     }
 }
 

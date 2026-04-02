@@ -8,7 +8,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.NavType
 import android.net.Uri
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import cn.andrew.digitalhealth.presentation.view.common.UploadArchiveScreen
 import cn.andrew.digitalhealth.presentation.viewmodel.MemberViewModel
 import cn.andrew.digitalhealth.presentation.viewmodel.OrganViewModel
@@ -31,10 +31,10 @@ fun AppNavigation() {
     val navController = rememberNavController()
 
     // 鍒嗗埆鍒涘缓鎴愬憳鍜屼笂浼犵殑鍏变韩 ViewModel 瀹炰緥
-    val sharedMemberViewModel: MemberViewModel = viewModel()
-    val sharedOrganViewModel: OrganViewModel = viewModel()
-    val sharedUploadViewModel: UploadViewModel = viewModel()
-    val sharedMetricViewModel: MetricViewModel = viewModel()
+    val sharedMemberViewModel: MemberViewModel = hiltViewModel()
+    val sharedOrganViewModel: OrganViewModel = hiltViewModel()
+    val sharedUploadViewModel: UploadViewModel = hiltViewModel()
+    val sharedMetricViewModel: MetricViewModel = hiltViewModel()
 
     NavHost(
         navController = navController,

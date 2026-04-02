@@ -6,8 +6,9 @@ import cn.andrew.digitalhealth.data.model.ArchiveListResponse
 import cn.andrew.digitalhealth.data.model.OcrResponse
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
+import javax.inject.Inject
 
-class ArchiveRemoteDataSource(
+class ArchiveRemoteDataSource @Inject constructor(
     private val apiService: ApiService
 ) {
     suspend fun uploadArchive(

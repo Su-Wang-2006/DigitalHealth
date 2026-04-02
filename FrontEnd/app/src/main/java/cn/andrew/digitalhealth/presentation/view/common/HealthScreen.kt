@@ -31,7 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import cn.andrew.digitalhealth.presentation.viewmodel.MemberViewModel
 import androidx.compose.material3.*
 import cn.andrew.digitalhealth.presentation.viewmodel.MetricViewModel
@@ -44,10 +44,10 @@ import androidx.compose.foundation.lazy.items
 @Composable
 fun MainPageScreen(
     navController: NavController,
-    memberViewModel: MemberViewModel = viewModel(),
-    organViewModel: OrganViewModel = viewModel(),
-    uploadViewModel: UploadViewModel = viewModel(),
-    metricViewModel: MetricViewModel = viewModel()
+    memberViewModel: MemberViewModel = hiltViewModel(),
+    organViewModel: OrganViewModel = hiltViewModel(),
+    uploadViewModel: UploadViewModel = hiltViewModel(),
+    metricViewModel: MetricViewModel = hiltViewModel()
 ) {
     var selectedTab by remember { mutableStateOf(0) }
     var showCameraPopup by remember { mutableStateOf(false) }

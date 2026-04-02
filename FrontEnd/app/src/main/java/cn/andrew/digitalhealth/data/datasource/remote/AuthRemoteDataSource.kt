@@ -5,8 +5,9 @@ import cn.andrew.digitalhealth.data.model.LoginRequest
 import cn.andrew.digitalhealth.data.model.LoginResponse
 import cn.andrew.digitalhealth.data.model.RegisterRequest
 import cn.andrew.digitalhealth.data.model.RegisterResponse
+import javax.inject.Inject
 
-class AuthRemoteDataSource(
+class AuthRemoteDataSource @Inject constructor(
     private val apiService: ApiService
 ) {
     suspend fun login(phone: String, password: String): LoginResponse {

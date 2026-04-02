@@ -12,8 +12,8 @@ import javax.inject.Inject
 class ChatRemoteDataSource @Inject constructor(
     private val apiService: ApiService
 ) {
-    suspend fun sendTextMessage(request: ChatTextRequest): ChatBaseResponse<ChatReplyData> =
-        apiService.sendChatText(request)
+    suspend fun sendTextMessage(sessionId: String, message: String): ChatBaseResponse<ChatReplyData> =
+        apiService.sendChatText(ChatTextRequest(sessionId = sessionId, message = message))
 
     suspend fun sendVoiceFile(sessionId: RequestBody, file: MultipartBody.Part): ChatVoiceResponse =
         apiService.sendChatVoiceFile(sessionId, file)

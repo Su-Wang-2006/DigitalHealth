@@ -1,10 +1,10 @@
-﻿package cn.andrew.digitalhealth.domain.usecase.chat
+package cn.andrew.digitalhealth.domain.usecase.chat
 
-import cn.andrew.digitalhealth.data.model.ChatTextRequest
-import cn.andrew.digitalhealth.domain.repository.ChatRepository
 import cn.andrew.digitalhealth.domain.entity.ChatMessage
-import okhttp3.MultipartBody
-import okhttp3.RequestBody
+import cn.andrew.digitalhealth.domain.repository.ChatRepository
+import cn.andrew.digitalhealth.domain.request.ChatPhotoCommand
+import cn.andrew.digitalhealth.domain.request.ChatTextCommand
+import cn.andrew.digitalhealth.domain.request.ChatVoiceFileCommand
 import javax.inject.Inject
 
 class ObserveChatSessionsUseCase @Inject constructor(private val repository: ChatRepository) {
@@ -26,20 +26,13 @@ class SaveChatMessageUseCase @Inject constructor(private val repository: ChatRep
 }
 
 class SendChatTextUseCase @Inject constructor(private val repository: ChatRepository) {
-    suspend operator fun invoke(request: ChatTextRequest) = repository.sendTextMessage(request)
+    suspend operator fun invoke(command: ChatTextCommand) = repository.sendTextMessage(command)
 }
 
 class SendChatVoiceFileUseCase @Inject constructor(private val repository: ChatRepository) {
-    suspend operator fun invoke(sessionId: RequestBody, file: MultipartBody.Part) =
-        repository.sendVoiceFile(sessionId, file)
+    suspend operator fun invoke(command: ChatVoiceFileCommand) = repository.sendVoiceFile(command)
 }
 
 class SendChatPhotoUseCase @Inject constructor(private val repository: ChatRepository) {
-    suspend operator fun invoke(
-        sessionId: RequestBody,
-        reportType: RequestBody,
-        file: MultipartBody.Part
-    ) = repository.sendPhoto(sessionId, reportType, file)
+    suspend operator fun invoke(command: ChatPhotoCommand) = repository.sendPhoto(command)
 }
-
-

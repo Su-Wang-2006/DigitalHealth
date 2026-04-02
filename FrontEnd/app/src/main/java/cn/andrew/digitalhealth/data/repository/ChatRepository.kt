@@ -1,22 +1,24 @@
-﻿package cn.andrew.digitalhealth.data.repository
+package cn.andrew.digitalhealth.data.repository
 
 import cn.andrew.digitalhealth.data.datasource.local.ChatLocalDataSource
 import cn.andrew.digitalhealth.data.datasource.remote.ChatRemoteDataSource
 import cn.andrew.digitalhealth.data.local.entity.ChatSessionEntity
-import cn.andrew.digitalhealth.data.model.ChatBaseResponse
-import cn.andrew.digitalhealth.data.model.ChatReplyData
-import cn.andrew.digitalhealth.data.model.ChatTextRequest
-import cn.andrew.digitalhealth.data.model.ChatVoiceResponse
-import cn.andrew.digitalhealth.data.mapper.toDataModel
 import cn.andrew.digitalhealth.data.mapper.toDomain
 import cn.andrew.digitalhealth.data.mapper.toLocalEntity
 import cn.andrew.digitalhealth.domain.entity.ChatMessage
 import cn.andrew.digitalhealth.domain.entity.ChatSession
 import cn.andrew.digitalhealth.domain.repository.ChatRepository as ChatRepositoryContract
+import cn.andrew.digitalhealth.domain.request.ChatPhotoCommand
+import cn.andrew.digitalhealth.domain.request.ChatTextCommand
+import cn.andrew.digitalhealth.domain.request.ChatVoiceFileCommand
+import cn.andrew.digitalhealth.domain.request.FilePayload
+import cn.andrew.digitalhealth.domain.result.ChatReplyResult
+import cn.andrew.digitalhealth.domain.result.ChatVoiceResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
-import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import javax.inject.Inject
 
 class ChatRepository @Inject constructor(
@@ -81,23 +83,47 @@ class ChatRepository @Inject constructor(
         }
     }
 
-    override suspend fun sendTextMessage(request: ChatTextRequest): ChatBaseResponse<ChatReplyData> {
-        return remoteDataSource.sendTextMessage(request)
+    override suspend fun sendTextMessage(command: ChatTextCommand): ChatReplyResult {
+        val response = remoteDataSource.sendTextMessage(command.sessionId, command.message)
+        return ChatReplyResult(
+            code = response.code,
+            message = response.message,
+            sessionId = response.data?.sessionId,
+            reply = response.data?.reply,
+            reportType = response.data?.reportType,
+            imageUrl = response.data?.imageUrl
+        )
     }
 
-    override suspend fun sendVoiceFile(
-        sessionId: RequestBody,
-        file: MultipartBody.Part
-    ): ChatVoiceResponse {
-        return remoteDataSource.sendVoiceFile(sessionId, file)
+    override suspend fun sendVoiceFile(command: ChatVoiceFileCommand): ChatVoiceResult {
+        val response = remoteDataSource.sendVoiceFile(
+            sessionId = command.sessionId.asPlainText(),
+            file = command.file.toMultipart()
+        )
+        return ChatVoiceResult(
+            code = response.code,
+            message = response.message,
+            sessionId = response.data?.sessionId,
+            transcript = response.data?.transcript,
+            reply = response.data?.reply,
+            duration = response.data?.duration
+        )
     }
 
-    override suspend fun sendPhoto(
-        sessionId: RequestBody,
-        reportType: RequestBody,
-        file: MultipartBody.Part
-    ): ChatBaseResponse<ChatReplyData> {
-        return remoteDataSource.sendPhoto(sessionId, reportType, file)
+    override suspend fun sendPhoto(command: ChatPhotoCommand): ChatReplyResult {
+        val response = remoteDataSource.sendPhoto(
+            sessionId = command.sessionId.asPlainText(),
+            reportType = command.reportType.asPlainText(),
+            file = command.file.toMultipart()
+        )
+        return ChatReplyResult(
+            code = response.code,
+            message = response.message,
+            sessionId = response.data?.sessionId,
+            reply = response.data?.reply,
+            reportType = response.data?.reportType,
+            imageUrl = response.data?.imageUrl
+        )
     }
 
     private fun buildSessionTitle(existingTitle: String?, message: ChatMessage): String {
@@ -113,17 +139,22 @@ class ChatRepository @Inject constructor(
 
     private fun buildSessionPreview(message: ChatMessage): String {
         return when {
-            message.isImage -> "[鍥剧墖] ${message.text}".trim()
-            message.isVoice -> "[璇煶] ${message.text}".trim()
+            message.isImage -> "[图片] ${message.text}".trim()
+            message.isVoice -> "[语音] ${message.text}".trim()
             else -> message.text
         }.take(PREVIEW_MAX_LENGTH)
     }
 
     companion object {
-        private const val DEFAULT_SESSION_TITLE = "鏂扮殑鍋ュ悍闂瓟"
+        private const val DEFAULT_SESSION_TITLE = "新的健康问答"
         private const val TITLE_MAX_LENGTH = 18
         private const val PREVIEW_MAX_LENGTH = 40
     }
 }
 
+private fun String.asPlainText() = toRequestBody("text/plain".toMediaTypeOrNull())
 
+private fun FilePayload.toMultipart(): MultipartBody.Part {
+    val requestBody = bytes.toRequestBody(mimeType.toMediaTypeOrNull(), 0, bytes.size)
+    return MultipartBody.Part.createFormData(partName, fileName, requestBody)
+}

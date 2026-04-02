@@ -1,16 +1,14 @@
-﻿package cn.andrew.digitalhealth.data.repository
+package cn.andrew.digitalhealth.data.repository
 
-import android.content.Context
-import android.net.Uri
 import cn.andrew.digitalhealth.data.datasource.local.MemberLocalDataSource
 import cn.andrew.digitalhealth.data.datasource.remote.MemberRemoteDataSource
-import cn.andrew.digitalhealth.data.mapper.toDataModel
 import cn.andrew.digitalhealth.data.mapper.toDomain
 import cn.andrew.digitalhealth.data.mapper.toLocalEntity
 import cn.andrew.digitalhealth.domain.entity.Member
-import cn.andrew.digitalhealth.domain.repository.MemberCreationResult
 import cn.andrew.digitalhealth.domain.repository.MemberRepository as MemberRepositoryContract
-import cn.andrew.digitalhealth.core.util.FileUploadHelper
+import cn.andrew.digitalhealth.domain.request.CreateMemberCommand
+import cn.andrew.digitalhealth.domain.request.FilePayload
+import cn.andrew.digitalhealth.domain.result.MemberCreationResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -59,28 +57,12 @@ class MemberRepository @Inject constructor(
         }
     }
 
-    override suspend fun createMember(
-        context: Context,
-        name: String,
-        birthday: String,
-        gender: String,
-        avatarUri: String?
-    ): MemberCreationResult {
-        val namePart = name.toRequestBody("text/plain".toMediaTypeOrNull())
-        val birthdayPart = birthday.toRequestBody("text/plain".toMediaTypeOrNull())
-        val genderPart = gender.toRequestBody("text/plain".toMediaTypeOrNull())
-
-        val avatarPart: MultipartBody.Part? = if (!avatarUri.isNullOrEmpty()) {
-            FileUploadHelper.uriToMultipartPart(context, Uri.parse(avatarUri), "avatar")
-        } else {
-            null
-        }
-
+    override suspend fun createMember(command: CreateMemberCommand): MemberCreationResult {
         val response = remoteDataSource.createMember(
-            name = namePart,
-            birthday = birthdayPart,
-            gender = genderPart,
-            avatar = avatarPart
+            name = command.name.asPlainText(),
+            birthday = command.birthday.asPlainText(),
+            gender = command.gender.asPlainText(),
+            avatar = command.avatar?.toMultipart()
         )
 
         if (response.code == 200 && response.data != null) {
@@ -95,4 +77,9 @@ class MemberRepository @Inject constructor(
     }
 }
 
+private fun String.asPlainText() = toRequestBody("text/plain".toMediaTypeOrNull())
 
+private fun FilePayload.toMultipart(): MultipartBody.Part {
+    val requestBody = bytes.toRequestBody(mimeType.toMediaTypeOrNull(), 0, bytes.size)
+    return MultipartBody.Part.createFormData(partName, fileName, requestBody)
+}

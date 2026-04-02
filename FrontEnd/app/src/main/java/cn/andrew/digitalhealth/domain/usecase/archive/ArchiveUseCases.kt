@@ -1,8 +1,7 @@
-﻿package cn.andrew.digitalhealth.domain.usecase.archive
+package cn.andrew.digitalhealth.domain.usecase.archive
 
 import cn.andrew.digitalhealth.domain.repository.ArchiveRepository
-import okhttp3.MultipartBody
-import okhttp3.RequestBody
+import cn.andrew.digitalhealth.domain.request.UploadArchiveCommand
 import javax.inject.Inject
 
 class ObserveMemberArchivesUseCase @Inject constructor(private val repository: ArchiveRepository) {
@@ -10,12 +9,7 @@ class ObserveMemberArchivesUseCase @Inject constructor(private val repository: A
 }
 
 class UploadArchiveUseCase @Inject constructor(private val repository: ArchiveRepository) {
-    suspend operator fun invoke(
-        memberId: RequestBody,
-        reportType: RequestBody,
-        reportDate: RequestBody,
-        files: List<MultipartBody.Part>
-    ) = repository.uploadArchive(memberId, reportType, reportDate, files)
+    suspend operator fun invoke(command: UploadArchiveCommand) = repository.uploadArchive(command)
 }
 
 class FetchArchivesUseCase @Inject constructor(private val repository: ArchiveRepository) {
@@ -25,5 +19,3 @@ class FetchArchivesUseCase @Inject constructor(private val repository: ArchiveRe
 class FetchReportDetailUseCase @Inject constructor(private val repository: ArchiveRepository) {
     suspend operator fun invoke(reportId: Long) = repository.fetchReportDetail(reportId)
 }
-
-

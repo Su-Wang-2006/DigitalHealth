@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import cn.andrew.digitalhealth.presentation.model.MetricItemDto
 import cn.andrew.digitalhealth.presentation.viewmodel.MetricViewModel
 import android.graphics.Paint
 

@@ -12,12 +12,12 @@ import cn.andrew.digitalhealth.data.model.CreateMemberResponse
 import cn.andrew.digitalhealth.data.model.LoginRequest
 import cn.andrew.digitalhealth.data.model.LoginResponse
 import cn.andrew.digitalhealth.data.model.MemberListResponse
+import cn.andrew.digitalhealth.data.model.MetricsResponse
 import cn.andrew.digitalhealth.data.model.OcrResponse
 import cn.andrew.digitalhealth.data.model.OrganResponse
 import cn.andrew.digitalhealth.data.model.PrimaryMemberResponse
 import cn.andrew.digitalhealth.data.model.RegisterRequest
 import cn.andrew.digitalhealth.data.model.RegisterResponse
-import cn.andrew.digitalhealth.presentation.view.metric.MetricsResponse
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.Response

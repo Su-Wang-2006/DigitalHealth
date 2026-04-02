@@ -7,6 +7,7 @@ import cn.andrew.digitalhealth.data.local.entity.MemberEntity
 import cn.andrew.digitalhealth.data.model.ArchiveItem
 import cn.andrew.digitalhealth.data.model.CategoryData
 import cn.andrew.digitalhealth.data.model.ChatSessionSummary
+import cn.andrew.digitalhealth.data.model.MetricItemDto
 import cn.andrew.digitalhealth.data.model.MemberItem
 import cn.andrew.digitalhealth.data.model.OrganResponse
 import cn.andrew.digitalhealth.domain.entity.Archive
@@ -18,8 +19,6 @@ import cn.andrew.digitalhealth.domain.entity.MetricValue
 import cn.andrew.digitalhealth.domain.entity.OrganCategory
 import cn.andrew.digitalhealth.domain.entity.OrganFinding
 import cn.andrew.digitalhealth.domain.entity.OrganPortrait
-import cn.andrew.digitalhealth.presentation.view.metric.MetricItemDto
-
 fun MemberItem.toDomain(): Member = Member(id, name, birthday, gender, avatarUrl)
 
 fun MemberEntity.toDomain(): Member = Member(id, name, birthday, gender, avatarUrl)

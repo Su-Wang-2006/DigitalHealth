@@ -1,18 +1,21 @@
 package cn.andrew.digitalhealth.presentation.viewmodel
 
 import android.content.Context
+import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cn.andrew.digitalhealth.data.mapper.toDataModel
-import cn.andrew.digitalhealth.data.model.CreateMemberResponse
-import cn.andrew.digitalhealth.data.model.MemberItem
+import cn.andrew.digitalhealth.core.util.FileUploadHelper
+import cn.andrew.digitalhealth.domain.request.CreateMemberCommand
 import cn.andrew.digitalhealth.domain.usecase.member.CreateMemberUseCase
 import cn.andrew.digitalhealth.domain.usecase.member.FetchMemberListUseCase
 import cn.andrew.digitalhealth.domain.usecase.member.FetchPrimaryMemberUseCase
+import cn.andrew.digitalhealth.presentation.mapper.toUiModel
+import cn.andrew.digitalhealth.presentation.model.CreateMemberResponse
+import cn.andrew.digitalhealth.presentation.model.MemberItem
 import cn.andrew.digitalhealth.presentation.view.component.calculateAge
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
@@ -63,7 +66,7 @@ class MemberViewModel @Inject constructor(
             try {
                 isLoading = true
                 errorMessage = null
-                primaryMember = fetchPrimaryMemberUseCase()?.toDataModel()
+                primaryMember = fetchPrimaryMemberUseCase()?.toUiModel()
                 if (primaryMember != null && selectedMemberName.isEmpty()) {
                     selectedMemberName = primaryMember!!.name
                 }
@@ -84,7 +87,7 @@ class MemberViewModel @Inject constructor(
             try {
                 isLoading = true
                 errorMessage = null
-                memberList = fetchMemberListUseCase().map { it.toDataModel() }
+                memberList = fetchMemberListUseCase().map { it.toUiModel() }
                 if (memberList.isEmpty()) {
                     errorMessage = "获取成员列表失败"
                 }
@@ -119,12 +122,21 @@ class MemberViewModel @Inject constructor(
             try {
                 isLoading = true
                 errorMessage = null
-                val result = createMemberUseCase(context, name, birthday, gender, avatarUri)
-                val response = CreateMemberResponse(
-                    code = result.code,
-                    msg = result.msg,
-                    data = result.member?.toDataModel()
+
+                val avatarPayload = avatarUri
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { FileUploadHelper.uriToFilePayload(context, Uri.parse(it), "avatar") }
+
+                val result = createMemberUseCase(
+                    CreateMemberCommand(
+                        name = name,
+                        birthday = birthday,
+                        gender = gender,
+                        avatar = avatarPayload
+                    )
                 )
+                val response = result.toUiModel()
+
                 if (response.code == 200) {
                     createSuccess = true
                     onSuccess(response)

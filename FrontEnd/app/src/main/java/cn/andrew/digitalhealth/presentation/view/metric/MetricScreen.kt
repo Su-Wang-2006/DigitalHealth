@@ -23,7 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import cn.andrew.digitalhealth.data.model.MetricItem
+import cn.andrew.digitalhealth.presentation.model.MetricItem
 import cn.andrew.digitalhealth.presentation.viewmodel.MetricViewModel
 import androidx.compose.foundation.lazy.items
 
@@ -131,4 +131,3 @@ fun MetricCardItem(
         }
     }
 }
-

@@ -1,4 +1,4 @@
-﻿package cn.andrew.digitalhealth.presentation.view.metric
+package cn.andrew.digitalhealth.data.model
 
 data class MetricsResponse(
     val code: Int,
@@ -20,5 +20,3 @@ data class MetricValueDto(
     val value: String?,
     val time: String?
 )
-
-

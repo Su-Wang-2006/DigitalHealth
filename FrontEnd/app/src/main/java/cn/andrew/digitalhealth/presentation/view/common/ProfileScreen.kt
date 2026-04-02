@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
-import cn.andrew.digitalhealth.data.model.MemberItem
+import cn.andrew.digitalhealth.presentation.model.MemberItem
 import cn.andrew.digitalhealth.presentation.viewmodel.MemberViewModel
 import cn.andrew.digitalhealth.core.network.RetrofitClient.BASE_URL
 

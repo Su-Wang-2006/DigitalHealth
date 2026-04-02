@@ -1,14 +1,13 @@
-﻿package cn.andrew.digitalhealth.domain.repository
+package cn.andrew.digitalhealth.domain.repository
 
-import cn.andrew.digitalhealth.data.model.ChatBaseResponse
-import cn.andrew.digitalhealth.data.model.ChatReplyData
-import cn.andrew.digitalhealth.data.model.ChatTextRequest
-import cn.andrew.digitalhealth.data.model.ChatVoiceResponse
 import cn.andrew.digitalhealth.domain.entity.ChatMessage
 import cn.andrew.digitalhealth.domain.entity.ChatSession
+import cn.andrew.digitalhealth.domain.request.ChatPhotoCommand
+import cn.andrew.digitalhealth.domain.request.ChatTextCommand
+import cn.andrew.digitalhealth.domain.request.ChatVoiceFileCommand
+import cn.andrew.digitalhealth.domain.result.ChatReplyResult
+import cn.andrew.digitalhealth.domain.result.ChatVoiceResult
 import kotlinx.coroutines.flow.Flow
-import okhttp3.MultipartBody
-import okhttp3.RequestBody
 
 interface ChatRepository {
     fun observeSession(sessionId: String): Flow<List<ChatMessage>>
@@ -18,13 +17,7 @@ interface ChatRepository {
     suspend fun ensureSession(sessionId: String, title: String, createdAt: Long = System.currentTimeMillis())
     suspend fun saveMessage(sessionId: String, message: ChatMessage)
     suspend fun replaceSessionMessages(sessionId: String, messages: List<ChatMessage>)
-    suspend fun sendTextMessage(request: ChatTextRequest): ChatBaseResponse<ChatReplyData>
-    suspend fun sendVoiceFile(sessionId: RequestBody, file: MultipartBody.Part): ChatVoiceResponse
-    suspend fun sendPhoto(
-        sessionId: RequestBody,
-        reportType: RequestBody,
-        file: MultipartBody.Part
-    ): ChatBaseResponse<ChatReplyData>
+    suspend fun sendTextMessage(command: ChatTextCommand): ChatReplyResult
+    suspend fun sendVoiceFile(command: ChatVoiceFileCommand): ChatVoiceResult
+    suspend fun sendPhoto(command: ChatPhotoCommand): ChatReplyResult
 }
-
-

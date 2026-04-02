@@ -3,6 +3,16 @@
 import cn.andrew.digitalhealth.domain.repository.MetricRepository
 import javax.inject.Inject
 
+class GetMetricPreferencesUseCase @Inject constructor(private val repository: MetricRepository) {
+    suspend operator fun invoke() = repository.getMetricPreferences()
+}
+
+class SaveMetricPreferencesUseCase @Inject constructor(private val repository: MetricRepository) {
+    suspend operator fun invoke(categories: List<cn.andrew.digitalhealth.domain.entity.MetricPreferenceCategory>) {
+        repository.saveMetricPreferences(categories)
+    }
+}
+
 class ObserveMemberMetricsUseCase @Inject constructor(private val repository: MetricRepository) {
     operator fun invoke(memberId: Long) = repository.observeMemberMetrics(memberId)
 }

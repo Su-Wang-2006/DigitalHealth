@@ -6,9 +6,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cn.andrew.digitalhealth.core.network.RetrofitClient
-import cn.andrew.digitalhealth.data.mapper.toDataModel
-import cn.andrew.digitalhealth.data.model.ChatSessionSummary
-import cn.andrew.digitalhealth.data.model.ChatTextRequest
+import cn.andrew.digitalhealth.core.util.FileUploadHelper
+import cn.andrew.digitalhealth.domain.request.ChatPhotoCommand
+import cn.andrew.digitalhealth.domain.request.ChatTextCommand
+import cn.andrew.digitalhealth.domain.request.ChatVoiceFileCommand
 import cn.andrew.digitalhealth.domain.usecase.chat.EnsureChatSessionUseCase
 import cn.andrew.digitalhealth.domain.usecase.chat.GetChatSessionMessagesUseCase
 import cn.andrew.digitalhealth.domain.usecase.chat.ObserveChatSessionsUseCase
@@ -16,18 +17,15 @@ import cn.andrew.digitalhealth.domain.usecase.chat.SaveChatMessageUseCase
 import cn.andrew.digitalhealth.domain.usecase.chat.SendChatPhotoUseCase
 import cn.andrew.digitalhealth.domain.usecase.chat.SendChatTextUseCase
 import cn.andrew.digitalhealth.domain.usecase.chat.SendChatVoiceFileUseCase
+import cn.andrew.digitalhealth.presentation.mapper.toUiModel
+import cn.andrew.digitalhealth.presentation.model.ChatSessionSummary
 import cn.andrew.digitalhealth.presentation.view.chat.AudioPlayer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
-import okhttp3.MultipartBody
-import okhttp3.RequestBody.Companion.asRequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
-import java.io.FileOutputStream
 import java.util.UUID
 import javax.inject.Inject
 
@@ -111,9 +109,11 @@ class ChatViewModel @Inject constructor(
             _isAiThinking.value = true
             try {
                 saveChatMessageUseCase(currentSessionId, userMessage.toDomain())
-                val response = sendChatTextUseCase(ChatTextRequest(currentSessionId, text))
-                if (response.code == 200 && response.data != null) {
-                    val replyMessage = ChatMessage(text = response.data.reply, isUser = false)
+                val response = sendChatTextUseCase(
+                    ChatTextCommand(sessionId = currentSessionId, message = text)
+                )
+                if (response.code == 200 && !response.reply.isNullOrBlank()) {
+                    val replyMessage = ChatMessage(text = response.reply, isUser = false)
                     messages.add(replyMessage)
                     saveChatMessageUseCase(currentSessionId, replyMessage.toDomain())
                 } else {
@@ -145,18 +145,19 @@ class ChatViewModel @Inject constructor(
             _isAiThinking.value = true
             try {
                 saveChatMessageUseCase(currentSessionId, userVoiceMessage.toDomain())
-                val requestFile = audioFile.asRequestBody("audio/m4a".toMediaTypeOrNull())
-                val body = MultipartBody.Part.createFormData("file", audioFile.name, requestFile)
-                val sessionBody = currentSessionId.toRequestBody("text/plain".toMediaTypeOrNull())
-                val response = sendChatVoiceFileUseCase(sessionBody, body)
+                val payload = FileUploadHelper.fileToPayload(audioFile, "file", "audio/m4a")
+                    ?: throw IllegalStateException("语音文件读取失败")
+                val response = sendChatVoiceFileUseCase(
+                    ChatVoiceFileCommand(sessionId = currentSessionId, file = payload)
+                )
 
-                if (response.code == 200 && response.data != null) {
-                    val transcript = response.data.transcript ?: "语音识别失败"
+                if (response.code == 200 && !response.reply.isNullOrBlank()) {
+                    val transcript = response.transcript ?: "语音识别失败"
                     val transcriptMessage = ChatMessage(text = "\"$transcript\"", isUser = true)
                     messages.add(transcriptMessage)
                     saveChatMessageUseCase(currentSessionId, transcriptMessage.toDomain())
 
-                    val replyMessage = ChatMessage(text = response.data.reply, isUser = false)
+                    val replyMessage = ChatMessage(text = response.reply, isUser = false)
                     messages.add(replyMessage)
                     saveChatMessageUseCase(currentSessionId, replyMessage.toDomain())
                 } else {
@@ -187,21 +188,25 @@ class ChatViewModel @Inject constructor(
             _isAiThinking.value = true
             try {
                 saveChatMessageUseCase(currentSessionId, userImageMessage.toDomain())
-                val file = uriToFile(context, uri)
-                if (file == null) {
+                val payload = FileUploadHelper.uriToFilePayload(context, uri, "file")
+                if (payload == null) {
                     updateMessage(userImageMessage, "[$reportType] 图片读取失败，请重试。")
                     return@launch
                 }
 
-                val requestFile = file.asRequestBody("image/*".toMediaTypeOrNull())
-                val body = MultipartBody.Part.createFormData("file", file.name, requestFile)
-                val sessionBody = currentSessionId.toRequestBody("text/plain".toMediaTypeOrNull())
-                val typeBody = reportType.toRequestBody("text/plain".toMediaTypeOrNull())
-                val response = sendChatPhotoUseCase(sessionBody, typeBody, body)
+                val response = sendChatPhotoUseCase(
+                    ChatPhotoCommand(
+                        sessionId = currentSessionId,
+                        reportType = reportType,
+                        file = payload
+                    )
+                )
 
-                if (response.code == 200 && response.data != null) {
-                    response.data.imageUrl?.let { updateMessage(userImageMessage, "[$reportType]", buildFullImageUrl(it)) }
-                    val replyMessage = ChatMessage(text = response.data.reply, isUser = false)
+                if (response.code == 200 && !response.reply.isNullOrBlank()) {
+                    response.imageUrl?.let {
+                        updateMessage(userImageMessage, "[$reportType]", buildFullImageUrl(it))
+                    }
+                    val replyMessage = ChatMessage(text = response.reply, isUser = false)
                     messages.add(replyMessage)
                     saveChatMessageUseCase(currentSessionId, replyMessage.toDomain())
                 } else {
@@ -218,7 +223,7 @@ class ChatViewModel @Inject constructor(
     private fun observeSessions() {
         viewModelScope.launch {
             observeChatSessionsUseCase().collect { sessions ->
-                _sessionSummaries.value = sessions.map { it.toDataModel() }
+                _sessionSummaries.value = sessions.map { it.toUiModel() }
             }
         }
     }
@@ -238,20 +243,6 @@ class ChatViewModel @Inject constructor(
             viewModelScope.launch {
                 saveChatMessageUseCase(currentSessionId, messages[index].toDomain())
             }
-        }
-    }
-
-    private fun uriToFile(context: Context, uri: Uri): File? {
-        return try {
-            val inputStream = context.contentResolver.openInputStream(uri) ?: return null
-            val file = File(context.cacheDir, "chat_upload_${System.currentTimeMillis()}.jpg")
-            val outputStream = FileOutputStream(file)
-            inputStream.copyTo(outputStream)
-            inputStream.close()
-            outputStream.close()
-            file
-        } catch (_: Exception) {
-            null
         }
     }
 

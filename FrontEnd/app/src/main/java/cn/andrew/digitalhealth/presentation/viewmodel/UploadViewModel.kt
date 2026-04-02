@@ -8,20 +8,24 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cn.andrew.digitalhealth.core.util.FileUploadHelper
-import cn.andrew.digitalhealth.data.mapper.toDataModel
-import cn.andrew.digitalhealth.data.model.ArchiveItem
-import cn.andrew.digitalhealth.data.model.UploadTask
+import cn.andrew.digitalhealth.domain.entity.UploadTask as DomainUploadTask
+import cn.andrew.digitalhealth.domain.request.UploadArchiveCommand
 import cn.andrew.digitalhealth.domain.usecase.archive.FetchArchivesUseCase
 import cn.andrew.digitalhealth.domain.usecase.archive.FetchReportDetailUseCase
 import cn.andrew.digitalhealth.domain.usecase.archive.UploadArchiveUseCase
-import cn.andrew.digitalhealth.presentation.view.common.ArchiveFile
+import cn.andrew.digitalhealth.domain.usecase.uploadtask.ObserveUploadTasksUseCase
+import cn.andrew.digitalhealth.domain.usecase.uploadtask.RemoveUploadTaskUseCase
+import cn.andrew.digitalhealth.domain.usecase.uploadtask.SaveUploadTaskUseCase
+import cn.andrew.digitalhealth.presentation.mapper.toUiModel
+import cn.andrew.digitalhealth.presentation.model.ArchiveFile
+import cn.andrew.digitalhealth.presentation.model.ArchiveItem
+import cn.andrew.digitalhealth.presentation.model.UploadTask
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.util.UUID
 import javax.inject.Inject
@@ -32,7 +36,10 @@ private const val TAG = "UploadViewModel"
 class UploadViewModel @Inject constructor(
     private val uploadArchiveUseCase: UploadArchiveUseCase,
     private val fetchArchivesUseCase: FetchArchivesUseCase,
-    private val fetchReportDetailUseCase: FetchReportDetailUseCase
+    private val fetchReportDetailUseCase: FetchReportDetailUseCase,
+    private val observeUploadTasksUseCase: ObserveUploadTasksUseCase,
+    private val saveUploadTaskUseCase: SaveUploadTaskUseCase,
+    private val removeUploadTaskUseCase: RemoveUploadTaskUseCase
 ) : ViewModel() {
 
     var errorMessage by mutableStateOf<String?>(null)
@@ -49,7 +56,15 @@ class UploadViewModel @Inject constructor(
         private set
 
     private val _uploadTasks = MutableStateFlow<List<UploadTask>>(emptyList())
-    val uploadTasks: StateFlow<List<UploadTask>> = _uploadTasks
+    val uploadTasks: StateFlow<List<UploadTask>> = _uploadTasks.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            observeUploadTasksUseCase().collect { tasks ->
+                _uploadTasks.value = tasks.map { it.toUiModel() }
+            }
+        }
+    }
 
     fun uploadArchives(
         context: Context,
@@ -66,43 +81,61 @@ class UploadViewModel @Inject constructor(
         }
 
         val taskId = UUID.randomUUID().toString()
-        _uploadTasks.value = _uploadTasks.value + UploadTask(id = taskId, memberName = memberName)
+        val uploadTask = DomainUploadTask(
+            id = taskId,
+            memberName = memberName,
+            isUploading = true,
+            isError = false,
+            errorMsg = null,
+            createdAt = System.currentTimeMillis()
+        )
+
+        viewModelScope.launch {
+            saveUploadTaskUseCase(uploadTask)
+        }
         onFinishRoute()
 
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val memberIdPart = memberId.toString().toRequestBody("text/plain".toMediaTypeOrNull())
-                val reportTypePart = reportType.toRequestBody("text/plain".toMediaTypeOrNull())
-                val reportDatePart = reportDate.toRequestBody("text/plain".toMediaTypeOrNull())
-                val fileParts = files.mapNotNull { archiveFile ->
-                    FileUploadHelper.uriToMultipartPart(context, archiveFile.uri, "files")
+                val filePayloads = files.mapNotNull { archiveFile ->
+                    FileUploadHelper.uriToFilePayload(context, archiveFile.uri, "files")
                 }
-                if (fileParts.isEmpty()) throw IllegalStateException("图片处理失败")
+                if (filePayloads.isEmpty()) {
+                    throw IllegalStateException("图片处理失败")
+                }
 
                 val response = uploadArchiveUseCase(
-                    memberId = memberIdPart,
-                    reportType = reportTypePart,
-                    reportDate = reportDatePart,
-                    files = fileParts
+                    UploadArchiveCommand(
+                        memberId = memberId,
+                        reportType = reportType,
+                        reportDate = reportDate,
+                        files = filePayloads
+                    )
                 )
 
                 if (response.code == 200) {
-                    _uploadTasks.value = _uploadTasks.value.filter { it.id != taskId }
+                    removeUploadTaskUseCase(taskId)
                     fetchArchives(memberId)
                 } else {
                     throw IllegalStateException(response.msg)
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "uploadArchives failed", e)
-                _uploadTasks.value = _uploadTasks.value.map {
-                    if (it.id == taskId) it.copy(isUploading = false, isError = true, errorMsg = e.message) else it
-                }
+                saveUploadTaskUseCase(
+                    uploadTask.copy(
+                        isUploading = false,
+                        isError = true,
+                        errorMsg = e.message
+                    )
+                )
             }
         }
     }
 
     fun removeTask(taskId: String) {
-        _uploadTasks.value = _uploadTasks.value.filter { it.id != taskId }
+        viewModelScope.launch {
+            removeUploadTaskUseCase(taskId)
+        }
     }
 
     fun fetchArchives(memberId: Long) {
@@ -110,9 +143,9 @@ class UploadViewModel @Inject constructor(
             try {
                 isLoading = true
                 errorMessage = null
-                archiveList = fetchArchivesUseCase(memberId).map { it.toDataModel() }
+                archiveList = fetchArchivesUseCase(memberId).map { it.toUiModel() }
                 if (archiveList.isEmpty()) {
-                    errorMessage = "获取档案列表失败"
+                    errorMessage = "未获取到档案列表"
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "fetchArchives failed", e)
@@ -130,7 +163,7 @@ class UploadViewModel @Inject constructor(
             try {
                 val item = fetchReportDetailUseCase(reportId)
                 if (item != null) {
-                    selectedArchiveItem = item.toDataModel()
+                    selectedArchiveItem = item.toUiModel()
                     aiResult = item.aiSummary
                     structuredDataFormatted = formatStructuredData(item.structuredData)
                 } else {

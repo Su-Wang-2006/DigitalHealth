@@ -36,8 +36,8 @@ import cn.andrew.digitalhealth.presentation.viewmodel.MemberViewModel
 import androidx.compose.material3.*
 import cn.andrew.digitalhealth.presentation.viewmodel.MetricViewModel
 import cn.andrew.digitalhealth.presentation.viewmodel.OrganViewModel
-import cn.andrew.digitalhealth.data.model.ArchiveItem
-import cn.andrew.digitalhealth.data.model.UploadTask
+import cn.andrew.digitalhealth.presentation.model.ArchiveItem
+import cn.andrew.digitalhealth.presentation.model.UploadTask
 import cn.andrew.digitalhealth.presentation.viewmodel.UploadViewModel
 import androidx.compose.foundation.lazy.items
 

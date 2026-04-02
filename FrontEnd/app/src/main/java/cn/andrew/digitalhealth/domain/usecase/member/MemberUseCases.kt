@@ -1,7 +1,7 @@
-﻿package cn.andrew.digitalhealth.domain.usecase.member
+package cn.andrew.digitalhealth.domain.usecase.member
 
-import android.content.Context
 import cn.andrew.digitalhealth.domain.repository.MemberRepository
+import cn.andrew.digitalhealth.domain.request.CreateMemberCommand
 import javax.inject.Inject
 
 class ObserveMembersUseCase @Inject constructor(private val repository: MemberRepository) {
@@ -17,13 +17,5 @@ class FetchMemberListUseCase @Inject constructor(private val repository: MemberR
 }
 
 class CreateMemberUseCase @Inject constructor(private val repository: MemberRepository) {
-    suspend operator fun invoke(
-        context: Context,
-        name: String,
-        birthday: String,
-        gender: String,
-        avatarUri: String?
-    ) = repository.createMember(context, name, birthday, gender, avatarUri)
+    suspend operator fun invoke(command: CreateMemberCommand) = repository.createMember(command)
 }
-
-

@@ -1,4 +1,4 @@
-package cn.andrew.digitalhealth.presentation.view.common
+﻿package cn.andrew.digitalhealth.presentation.view.common
 
 import android.content.Context
 import android.net.Uri
@@ -38,27 +38,23 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil.compose.AsyncImage
+import cn.andrew.digitalhealth.presentation.model.ArchiveFile
 import cn.andrew.digitalhealth.presentation.viewmodel.UploadViewModel
 import cn.andrew.digitalhealth.presentation.viewmodel.MemberViewModel
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
 
-// 数据模型
-data class ArchiveFile(
-    val uri: Uri,
-    val isPdf: Boolean = false
-)
 
-// 报告类型枚举
+// 鎶ュ憡绫诲瀷鏋氫妇
 enum class ReportType(val displayName: String) {
-    OUTPATIENT("门诊报告"),
-    PRESCRIPTION("处方报告"),
+    OUTPATIENT("闂ㄨ瘖鎶ュ憡"),
+    PRESCRIPTION("澶勬柟鎶ュ憡"),
     LAB("检验报告"),
     EXAMINATION("检查报告"),
-    DISCHARGE("出院报告"),
-    PHYSICAL("体检报告"),
-    CHILD_CARE("儿童保健")
+    DISCHARGE("鍑洪櫌鎶ュ憡"),
+    PHYSICAL("浣撴鎶ュ憡"),
+    CHILD_CARE("鍎跨淇濆仴")
 }
 
 @Composable
@@ -70,7 +66,7 @@ fun UploadArchiveScreen(
 ) {
     val context = LocalContext.current
 
-    // --- 状态管理 ---
+    // --- 鐘舵€佺鐞?---
     var selectedFiles by remember {
         mutableStateOf(
             if (initialUri != null) listOf(ArchiveFile(initialUri, false))
@@ -83,29 +79,28 @@ fun UploadArchiveScreen(
     var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
     var showReportTypeDialog by remember { mutableStateOf(false) }
 
-    // --- 提取上传逻辑函数 ---
+    // --- 鎻愬彇涓婁紶閫昏緫鍑芥暟 ---
     val performUploadAction = { type: ReportType ->
         val selectedMemberName = memberViewModel.selectedMemberName
         val selectedMember = memberViewModel.memberList.find { it.name == selectedMemberName }
         val mId = selectedMember?.id ?: 0L
 
         if (mId == 0L) {
-            Toast.makeText(context, "请先选择有效成员", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "璇峰厛閫夋嫨鏈夋晥鎴愬憳", Toast.LENGTH_SHORT).show()
         } else {
-            // 调用重构后的非阻塞上传方法
             uploadViewModel.uploadArchives(
                 context = context,
                 memberId = mId,
-                memberName = selectedMemberName, // 传入姓名用于主页卡片显示
+                memberName = selectedMemberName,
                 reportType = type.displayName,
                 reportDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()),
                 files = selectedFiles,
-                onFinishRoute = { onBack() } // 立即触发返回逻辑
+                onFinishRoute = { onBack() }
             )
         }
     }
 
-    // --- 拍照/相册 Launcher ---
+    // --- 鎷嶇収/鐩稿唽 Launcher ---
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
         if (success && tempCameraUri != null) {
             selectedFiles = selectedFiles + ArchiveFile(tempCameraUri!!, false)
@@ -131,7 +126,7 @@ fun UploadArchiveScreen(
             .background(Brush.verticalGradient(listOf(Color(0xFFE8F3FF), Color(0xFFF8FBFF), Color.White)))
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // 1. 顶部导航
+            // 1. 椤堕儴瀵艰埅
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -141,11 +136,10 @@ fun UploadArchiveScreen(
                 IconButton(onClick = onBack) {
                     Icon(imageVector = Icons.Default.ArrowBackIosNew, contentDescription = null)
                 }
-                Text("上传档案", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("涓婁紶妗ｆ", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(48.dp))
             }
 
-            // 2. 用户信息栏
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -154,19 +148,18 @@ fun UploadArchiveScreen(
             ) {
                 Icon(imageVector = Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(20.dp), tint = Color(0xFF2D62FF))
                 Spacer(Modifier.width(12.dp))
-                Text(memberViewModel.selectedMemberName.ifEmpty { "未选择成员" }, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(memberViewModel.selectedMemberName.ifEmpty { "鏈€夋嫨鎴愬憳" }, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 Button(
-                    onClick = { /* 切换成员逻辑由主页面控制，此处保持样式 */ },
+                    onClick = { /* 鍒囨崲鎴愬憳閫昏緫鐢变富椤甸潰鎺у埗锛屾澶勪繚鎸佹牱寮?*/ },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6B8CFF)),
                     modifier = Modifier.height(32.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
                 ) {
-                    Text(text = "切换成员", fontSize = 12.sp, color = Color.White)
+                    Text(text = "鍒囨崲鎴愬憳", fontSize = 12.sp, color = Color.White)
                 }
             }
 
-            // 3. 缩略图
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 shape = RoundedCornerShape(16.dp),
@@ -185,7 +178,7 @@ fun UploadArchiveScreen(
                 }
             }
 
-            // 4. 大图预览
+            // 4. 澶у浘棰勮
             Card(
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp),
                 shape = RoundedCornerShape(16.dp),
@@ -202,15 +195,15 @@ fun UploadArchiveScreen(
                 }
             }
 
-            // 5. 提交按钮 (移除 isLoading 判断，因为点击后会立即返回)
+            // 5. 鎻愪氦鎸夐挳 (绉婚櫎 isLoading 鍒ゆ柇锛屽洜涓虹偣鍑诲悗浼氱珛鍗宠繑鍥?
             Button(
-                onClick = { if (selectedFiles.isNotEmpty()) showReportTypeDialog = true else Toast.makeText(context, "请先添加图片", Toast.LENGTH_SHORT).show() },
+                onClick = { if (selectedFiles.isNotEmpty()) showReportTypeDialog = true else Toast.makeText(context, "璇峰厛娣诲姞鍥剧墖", Toast.LENGTH_SHORT).show() },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp).height(52.dp),
                 enabled = selectedFiles.isNotEmpty(),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4A80FF)),
                 shape = RoundedCornerShape(26.dp)
             ) {
-                Text("提交", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text("鎻愪氦", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
             }
         }
 
@@ -227,7 +220,7 @@ fun UploadArchiveScreen(
                 onPickPdf = { pdfPickerLauncher.launch("application/pdf"); showPopup = false })
         }
 
-        // 底部网格选择弹窗
+        // 搴曢儴缃戞牸閫夋嫨寮圭獥
         if (showReportTypeDialog) {
             ReportTypeGridDialog(
                 onDismiss = { showReportTypeDialog = false },
@@ -241,7 +234,7 @@ fun UploadArchiveScreen(
 }
 
 /**
- * 还原图片样式的底部选择弹窗
+ * 杩樺師鍥剧墖鏍峰紡鐨勫簳閮ㄩ€夋嫨寮圭獥
  */
 @Composable
 fun ReportTypeGridDialog(onDismiss: () -> Unit, onSelect: (ReportType) -> Unit) {
@@ -274,7 +267,7 @@ fun ReportTypeGridDialog(onDismiss: () -> Unit, onSelect: (ReportType) -> Unit) 
                         .height(80.dp)
                 ) {
                     Text(
-                        text = "请选择报告类型",
+                        text = "璇烽€夋嫨鎶ュ憡绫诲瀷",
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -384,3 +377,4 @@ fun createImageUri(context: Context): Uri {
     val file = File.createTempFile("IMG_${timeStamp}_", ".jpg", storageDir)
     return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
 }
+

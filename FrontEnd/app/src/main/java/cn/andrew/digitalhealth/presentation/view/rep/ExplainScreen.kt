@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import cn.andrew.digitalhealth.core.network.RetrofitClient.BASE_URL
-import cn.andrew.digitalhealth.data.model.ArchiveItem
+import cn.andrew.digitalhealth.presentation.model.ArchiveItem
 import cn.andrew.digitalhealth.presentation.viewmodel.UploadViewModel
 import org.json.JSONArray
 import org.json.JSONObject

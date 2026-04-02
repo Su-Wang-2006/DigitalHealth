@@ -7,13 +7,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cn.andrew.digitalhealth.domain.entity.OrganPortrait
 import cn.andrew.digitalhealth.domain.usecase.organ.FetchHealthPortraitUseCase
+import cn.andrew.digitalhealth.domain.usecase.organ.GetCachedHealthPortraitUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class OrganViewModel @Inject constructor(
-    private val fetchHealthPortraitUseCase: FetchHealthPortraitUseCase
+    private val fetchHealthPortraitUseCase: FetchHealthPortraitUseCase,
+    private val getCachedHealthPortraitUseCase: GetCachedHealthPortraitUseCase
 ) : ViewModel() {
 
     var portraitData by mutableStateOf<OrganPortrait?>(null)
@@ -27,12 +29,19 @@ class OrganViewModel @Inject constructor(
 
     fun fetchHealthPortrait(memberId: Long) {
         viewModelScope.launch {
+            val cachedPortrait = runCatching { getCachedHealthPortraitUseCase(memberId) }.getOrNull()
+            if (cachedPortrait != null) {
+                portraitData = cachedPortrait
+            }
+
             try {
                 isLoading = true
                 errorMessage = null
                 portraitData = fetchHealthPortraitUseCase(memberId)
             } catch (e: Exception) {
-                errorMessage = e.message
+                if (portraitData == null) {
+                    errorMessage = e.message
+                }
             } finally {
                 isLoading = false
             }

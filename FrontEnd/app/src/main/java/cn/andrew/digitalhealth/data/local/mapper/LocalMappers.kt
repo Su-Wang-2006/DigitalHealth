@@ -1,4 +1,4 @@
-package cn.andrew.digitalhealth.data.local.mapper
+﻿package cn.andrew.digitalhealth.data.local.mapper
 
 import cn.andrew.digitalhealth.data.local.entity.ArchiveEntity
 import cn.andrew.digitalhealth.data.local.entity.ChatMessageEntity
@@ -8,9 +8,9 @@ import cn.andrew.digitalhealth.data.local.entity.MetricRecordEntity
 import cn.andrew.digitalhealth.data.model.ArchiveItem
 import cn.andrew.digitalhealth.data.model.ChatSessionSummary
 import cn.andrew.digitalhealth.data.model.MemberItem
-import cn.andrew.digitalhealth.metric.MetricItemDto
-import cn.andrew.digitalhealth.metric.MetricValueDto
-import cn.andrew.digitalhealth.viewmodel.ChatMessage
+import cn.andrew.digitalhealth.presentation.view.metric.MetricItemDto
+import cn.andrew.digitalhealth.presentation.view.metric.MetricValueDto
+import cn.andrew.digitalhealth.presentation.viewmodel.ChatMessage
 
 fun MemberItem.toEntity(): MemberEntity = MemberEntity(
     id = id,
@@ -127,3 +127,5 @@ fun ChatSessionEntity.toModel(): ChatSessionSummary = ChatSessionSummary(
     createdAt = createdAt,
     updatedAt = updatedAt
 )
+
+

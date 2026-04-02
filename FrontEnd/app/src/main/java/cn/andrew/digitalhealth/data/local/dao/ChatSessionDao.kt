@@ -1,4 +1,4 @@
-package cn.andrew.digitalhealth.data.local.dao
+﻿package cn.andrew.digitalhealth.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
@@ -25,3 +25,5 @@ interface ChatSessionDao {
     @Query("DELETE FROM chat_sessions WHERE id = :sessionId")
     suspend fun deleteById(sessionId: String)
 }
+
+

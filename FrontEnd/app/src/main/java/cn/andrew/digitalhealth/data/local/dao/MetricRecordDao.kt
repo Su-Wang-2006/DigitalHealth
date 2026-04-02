@@ -1,4 +1,4 @@
-package cn.andrew.digitalhealth.data.local.dao
+﻿package cn.andrew.digitalhealth.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
@@ -40,3 +40,5 @@ interface MetricRecordDao {
     @Query("DELETE FROM metric_records")
     suspend fun clear()
 }
+
+

@@ -1,5 +1,7 @@
-package cn.andrew.digitalhealth.data.repository
+﻿package cn.andrew.digitalhealth.data.repository
 
+import cn.andrew.digitalhealth.data.datasource.local.ChatLocalDataSource
+import cn.andrew.digitalhealth.data.datasource.remote.ChatRemoteDataSource
 import cn.andrew.digitalhealth.data.local.dao.ChatMessageDao
 import cn.andrew.digitalhealth.data.local.dao.ChatSessionDao
 import cn.andrew.digitalhealth.data.local.entity.ChatSessionEntity
@@ -10,39 +12,38 @@ import cn.andrew.digitalhealth.data.model.ChatReplyData
 import cn.andrew.digitalhealth.data.model.ChatSessionSummary
 import cn.andrew.digitalhealth.data.model.ChatTextRequest
 import cn.andrew.digitalhealth.data.model.ChatVoiceResponse
-import cn.andrew.digitalhealth.data.network.ApiService
-import cn.andrew.digitalhealth.viewmodel.ChatMessage
+import cn.andrew.digitalhealth.domain.repository.ChatRepository as ChatRepositoryContract
+import cn.andrew.digitalhealth.presentation.viewmodel.ChatMessage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 
 class ChatRepository(
-    private val apiService: ApiService,
-    private val chatMessageDao: ChatMessageDao,
-    private val chatSessionDao: ChatSessionDao
-) {
+    private val remoteDataSource: ChatRemoteDataSource,
+    private val localDataSource: ChatLocalDataSource
+) : ChatRepositoryContract {
 
-    fun observeSession(sessionId: String): Flow<List<ChatMessage>> {
-        return chatMessageDao.observeBySession(sessionId).map { items -> items.map { it.toModel() } }
+    override fun observeSession(sessionId: String): Flow<List<ChatMessage>> {
+        return localDataSource.observeMessages(sessionId).map { items -> items.map { it.toModel() } }
     }
 
-    fun observeSessions(): Flow<List<ChatSessionSummary>> {
-        return chatSessionDao.observeAll().map { sessions -> sessions.map { it.toModel() } }
+    override fun observeSessions(): Flow<List<ChatSessionSummary>> {
+        return localDataSource.observeSessions().map { sessions -> sessions.map { it.toModel() } }
     }
 
-    suspend fun getSessionMessages(sessionId: String): List<ChatMessage> {
-        return chatMessageDao.getBySession(sessionId).map { it.toModel() }
+    override suspend fun getSessionMessages(sessionId: String): List<ChatMessage> {
+        return localDataSource.getMessages(sessionId).map { it.toModel() }
     }
 
-    suspend fun getSessions(): List<ChatSessionSummary> {
-        return chatSessionDao.getAll().map { it.toModel() }
+    override suspend fun getSessions(): List<ChatSessionSummary> {
+        return localDataSource.getSessions().map { it.toModel() }
     }
 
-    suspend fun ensureSession(sessionId: String, title: String, createdAt: Long = System.currentTimeMillis()) {
-        val existing = chatSessionDao.getById(sessionId)
+    override suspend fun ensureSession(sessionId: String, title: String, createdAt: Long) {
+        val existing = localDataSource.getSession(sessionId)
         if (existing == null) {
-            chatSessionDao.upsert(
+            localDataSource.upsertSession(
                 ChatSessionEntity(
                     id = sessionId,
                     title = title,
@@ -54,14 +55,14 @@ class ChatRepository(
         }
     }
 
-    suspend fun saveMessage(sessionId: String, message: ChatMessage) {
+    override suspend fun saveMessage(sessionId: String, message: ChatMessage) {
         val now = System.currentTimeMillis()
-        val existingSession = chatSessionDao.getById(sessionId)
+        val existingSession = localDataSource.getSession(sessionId)
         val nextTitle = buildSessionTitle(existingSession?.title, message)
         val createdAt = existingSession?.createdAt ?: now
 
-        chatMessageDao.upsert(message.toEntity(sessionId))
-        chatSessionDao.upsert(
+        localDataSource.upsertMessage(message.toEntity(sessionId))
+        localDataSource.upsertSession(
             ChatSessionEntity(
                 id = sessionId,
                 title = nextTitle,
@@ -72,31 +73,31 @@ class ChatRepository(
         )
     }
 
-    suspend fun replaceSessionMessages(sessionId: String, messages: List<ChatMessage>) {
-        chatMessageDao.clearBySession(sessionId)
+    override suspend fun replaceSessionMessages(sessionId: String, messages: List<ChatMessage>) {
+        localDataSource.clearMessages(sessionId)
         if (messages.isNotEmpty()) {
-            chatMessageDao.upsertAll(messages.map { it.toEntity(sessionId) })
+            localDataSource.upsertMessages(messages.map { it.toEntity(sessionId) })
             messages.forEach { saveMessage(sessionId, it) }
         }
     }
 
-    suspend fun sendTextMessage(request: ChatTextRequest): ChatBaseResponse<ChatReplyData> {
-        return apiService.sendChatText(request)
+    override suspend fun sendTextMessage(request: ChatTextRequest): ChatBaseResponse<ChatReplyData> {
+        return remoteDataSource.sendTextMessage(request)
     }
 
-    suspend fun sendVoiceFile(
+    override suspend fun sendVoiceFile(
         sessionId: RequestBody,
         file: MultipartBody.Part
     ): ChatVoiceResponse {
-        return apiService.sendChatVoiceFile(sessionId, file)
+        return remoteDataSource.sendVoiceFile(sessionId, file)
     }
 
-    suspend fun sendPhoto(
+    override suspend fun sendPhoto(
         sessionId: RequestBody,
         reportType: RequestBody,
         file: MultipartBody.Part
     ): ChatBaseResponse<ChatReplyData> {
-        return apiService.sendChatPhoto(sessionId, reportType, file)
+        return remoteDataSource.sendPhoto(sessionId, reportType, file)
     }
 
     private fun buildSessionTitle(existingTitle: String?, message: ChatMessage): String {
@@ -112,15 +113,17 @@ class ChatRepository(
 
     private fun buildSessionPreview(message: ChatMessage): String {
         return when {
-            message.isImage -> "[图片] ${message.text}".trim()
-            message.isVoice -> "[语音] ${message.text}".trim()
+            message.isImage -> "[鍥剧墖] ${message.text}".trim()
+            message.isVoice -> "[璇煶] ${message.text}".trim()
             else -> message.text
         }.take(PREVIEW_MAX_LENGTH)
     }
 
     companion object {
-        private const val DEFAULT_SESSION_TITLE = "新的健康问答"
+        private const val DEFAULT_SESSION_TITLE = "鏂扮殑鍋ュ悍闂瓟"
         private const val TITLE_MAX_LENGTH = 18
         private const val PREVIEW_MAX_LENGTH = 40
     }
 }
+
+

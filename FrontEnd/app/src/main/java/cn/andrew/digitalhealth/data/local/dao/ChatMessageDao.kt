@@ -1,4 +1,4 @@
-package cn.andrew.digitalhealth.data.local.dao
+﻿package cn.andrew.digitalhealth.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
@@ -28,3 +28,5 @@ interface ChatMessageDao {
     @Query("DELETE FROM chat_messages")
     suspend fun clear()
 }
+
+

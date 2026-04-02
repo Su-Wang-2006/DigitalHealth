@@ -1,4 +1,4 @@
-package cn.andrew.digitalhealth.data.local.entity
+﻿package cn.andrew.digitalhealth.data.local.entity
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
@@ -12,3 +12,5 @@ data class MemberEntity(
     val gender: String,
     val avatarUrl: String?
 )
+
+

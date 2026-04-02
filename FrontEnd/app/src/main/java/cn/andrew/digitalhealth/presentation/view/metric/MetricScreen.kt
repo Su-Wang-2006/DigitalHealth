@@ -1,0 +1,134 @@
+﻿package cn.andrew.digitalhealth.presentation.view.metric
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
+import cn.andrew.digitalhealth.data.model.MetricItem
+import cn.andrew.digitalhealth.presentation.viewmodel.MetricViewModel
+import androidx.compose.foundation.lazy.items
+
+@Composable
+fun HealthMetricsContent(
+    navController: NavController,
+    viewModel: MetricViewModel
+) {
+    val metricsList by viewModel.metricsList.collectAsState()
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        color = Color.White
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(top = 20.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = "常用指标", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1A1C1E))
+
+                    Surface(
+                        color = Color(0xFF3B71FF),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.clickable {
+                            navController.navigate("edit_metrics")
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.Edit, contentDescription = "编辑", tint = Color.White, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(text = "编辑", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
+            }
+
+            items(metricsList) { metric ->
+                MetricCardItem(
+                    metric = metric,
+                    onClick = {
+                        // 假设你在 Navigation 中注册的路由名字是 "metric_detail"
+                        // 如果你需要传递指标名称，可以写成 "metric_detail/${metric.title}"
+                        navController.navigate("metric_detail/${metric.title}")
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun MetricCardItem(
+    metric: MetricItem,
+    onClick: () -> Unit // 新增点击回调参数
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp)) // 保证点击波纹（Ripple）也是圆角的
+            .clickable { onClick() },        // 绑定点击事件
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0xFFF3F7FA)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.size(6.dp).background(Color(0xFF3B71FF), CircleShape))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = metric.title, color = Color(0xFF3B71FF), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = metric.unit, color = Color(0xFF3B71FF).copy(alpha = 0.7f), fontSize = 13.sp)
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
+                    val firstItem = metric.values.first()
+                    Column {
+                        Text(text = firstItem.value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1A1C1E))
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(text = firstItem.label, fontSize = 12.sp, color = Color(0xFF8A92A3))
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier.size(32.dp).background(Color(0xFF3B71FF), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.ArrowForward, "详情", tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+

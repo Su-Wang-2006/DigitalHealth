@@ -1,4 +1,4 @@
-package cn.andrew.digitalhealth.data.local.dao
+﻿package cn.andrew.digitalhealth.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
@@ -31,3 +31,5 @@ interface ArchiveDao {
     @Query("DELETE FROM archives")
     suspend fun clear()
 }
+
+

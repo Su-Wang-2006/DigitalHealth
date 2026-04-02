@@ -1,16 +1,16 @@
-package cn.andrew.digitalhealth.data.model
+﻿package cn.andrew.digitalhealth.data.model
 
 import com.google.gson.annotations.SerializedName
 import java.util.UUID
 
 /**
- * 1. 上传报告后的响应
- * 对应后端 uploadReport 方法返回的 Map
+ * 1. 涓婁紶鎶ュ憡鍚庣殑鍝嶅簲
+ * 瀵瑰簲鍚庣 uploadReport 鏂规硶杩斿洖鐨?Map
  */
 data class OcrResponse(
     val code: Int,
     val msg: String,
-    // 后端返回的是 reportId, status, imageCount
+    // 鍚庣杩斿洖鐨勬槸 reportId, status, imageCount
     val data: UploadResult?
 )
 
@@ -21,17 +21,17 @@ data class UploadResult(
 )
 
 /**
- * 2. 档案列表的总响应结构
+ * 2. 妗ｆ鍒楄〃鐨勬€诲搷搴旂粨鏋?
  */
 data class ArchiveListResponse(
     val code: Int,
     val msg: String,
-    // 【修改】删掉 @SerializedName("token")，后端代码里定义的键名就是 data
+    // 銆愪慨鏀广€戝垹鎺?@SerializedName("token")锛屽悗绔唬鐮侀噷瀹氫箟鐨勯敭鍚嶅氨鏄?data
     val data: List<ArchiveItem>?
 )
 
 /**
- * 3. 单个档案卡片的数据模型 (对应后端的 ReportItem)
+ * 3. 鍗曚釜妗ｆ鍗＄墖鐨勬暟鎹ā鍨?(瀵瑰簲鍚庣鐨?ReportItem)
  */
 data class ArchiveItem(
     val id: Long,
@@ -46,23 +46,23 @@ data class ArchiveItem(
     val status: String?,
     val aiSummary: String?,
     val uploadTime: String?,
-    // 【新增】这个字段只在详情接口返回，列表可能为null
+    // 銆愭柊澧炪€戣繖涓瓧娈靛彧鍦ㄨ鎯呮帴鍙ｈ繑鍥烇紝鍒楄〃鍙兘涓簄ull
     val structuredData: String? = null
 )
 
 data class ArchiveDetailResponse(
     val code: Int,
     val msg: String,
-    val data: ArchiveItem?  // 复用 ArchiveItem，因为字段一致
+    val data: ArchiveItem?  // 澶嶇敤 ArchiveItem锛屽洜涓哄瓧娈典竴鑷?
 )
 
 /**
- * 4. AI 分析响应
+ * 4. AI 鍒嗘瀽鍝嶅簲
  */
 data class AiAnalysisResponse(
     val code: Int,
-    @SerializedName("msg") val message: String, // 后端统一用 msg
-    @SerializedName("data") val analysisResult: String? // 通常 AI 结果也会放在 data 里
+    @SerializedName("msg") val message: String, // 鍚庣缁熶竴鐢?msg
+    @SerializedName("data") val analysisResult: String? // 閫氬父 AI 缁撴灉涔熶細鏀惧湪 data 閲?
 )
 
 data class UploadTask(
@@ -72,3 +72,4 @@ data class UploadTask(
     val isError: Boolean = false,
     val errorMsg: String? = null
 )
+

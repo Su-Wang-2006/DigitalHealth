@@ -1,4 +1,4 @@
-package cn.andrew.digitalhealth.data.local.entity
+﻿package cn.andrew.digitalhealth.data.local.entity
 
 import androidx.room.Entity
 import androidx.room.Index
@@ -21,3 +21,5 @@ data class MetricRecordEntity(
     val value: String?,
     val time: String?
 )
+
+

@@ -1,14 +1,15 @@
-package cn.andrew.digitalhealth.data.repository
+﻿package cn.andrew.digitalhealth.data.repository
 
 import android.content.Context
 import android.net.Uri
-import cn.andrew.digitalhealth.data.local.dao.MemberDao
+import cn.andrew.digitalhealth.data.datasource.local.MemberLocalDataSource
+import cn.andrew.digitalhealth.data.datasource.remote.MemberRemoteDataSource
 import cn.andrew.digitalhealth.data.local.mapper.toEntity
 import cn.andrew.digitalhealth.data.local.mapper.toModel
 import cn.andrew.digitalhealth.data.model.CreateMemberResponse
 import cn.andrew.digitalhealth.data.model.MemberItem
-import cn.andrew.digitalhealth.data.network.ApiService
-import cn.andrew.digitalhealth.util.FileUploadHelper
+import cn.andrew.digitalhealth.domain.repository.MemberRepository as MemberRepositoryContract
+import cn.andrew.digitalhealth.core.util.FileUploadHelper
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -16,47 +17,47 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 
 class MemberRepository(
-    private val apiService: ApiService,
-    private val memberDao: MemberDao
-) {
+    private val remoteDataSource: MemberRemoteDataSource,
+    private val localDataSource: MemberLocalDataSource
+) : MemberRepositoryContract {
 
-    fun observeMembers(): Flow<List<MemberItem>> {
-        return memberDao.observeAll().map { list -> list.map { it.toModel() } }
+    override fun observeMembers(): Flow<List<MemberItem>> {
+        return localDataSource.observeAll().map { list -> list.map { it.toModel() } }
     }
 
-    suspend fun fetchPrimaryMember(): MemberItem? {
+    override suspend fun fetchPrimaryMember(): MemberItem? {
         return try {
-            val response = apiService.getPrimaryMember()
+            val response = remoteDataSource.getPrimaryMember()
             val member = response.data
             if (response.code == 200 && member != null) {
-                memberDao.upsert(member.toEntity())
+                localDataSource.upsert(member.toEntity())
                 member
             } else {
-                memberDao.getAll().firstOrNull()?.toModel()
+                localDataSource.getAll().firstOrNull()?.toModel()
             }
         } catch (_: Exception) {
-            memberDao.getAll().firstOrNull()?.toModel()
+            localDataSource.getAll().firstOrNull()?.toModel()
         }
     }
 
-    suspend fun fetchMemberList(): List<MemberItem> {
+    override suspend fun fetchMemberList(): List<MemberItem> {
         return try {
-            val response = apiService.getMemberList()
+            val response = remoteDataSource.getMemberList()
             if (response.code == 200) {
                 val members = response.data.orEmpty()
                 if (members.isNotEmpty()) {
-                    memberDao.upsertAll(members.map { it.toEntity() })
+                    localDataSource.upsertAll(members.map { it.toEntity() })
                 }
                 members
             } else {
-                memberDao.getAll().map { it.toModel() }
+                localDataSource.getAll().map { it.toModel() }
             }
         } catch (_: Exception) {
-            memberDao.getAll().map { it.toModel() }
+            localDataSource.getAll().map { it.toModel() }
         }
     }
 
-    suspend fun createMember(
+    override suspend fun createMember(
         context: Context,
         name: String,
         birthday: String,
@@ -73,7 +74,7 @@ class MemberRepository(
             null
         }
 
-        val response = apiService.createMember(
+        val response = remoteDataSource.createMember(
             name = namePart,
             birthday = birthdayPart,
             gender = genderPart,
@@ -81,9 +82,11 @@ class MemberRepository(
         )
 
         if (response.code == 200 && response.data != null) {
-            memberDao.upsert(response.data.toEntity())
+            localDataSource.upsert(response.data.toEntity())
         }
 
         return response
     }
 }
+
+

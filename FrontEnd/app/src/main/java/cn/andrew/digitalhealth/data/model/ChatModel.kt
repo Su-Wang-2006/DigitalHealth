@@ -1,4 +1,4 @@
-package cn.andrew.digitalhealth.data.model
+﻿package cn.andrew.digitalhealth.data.model
 
 data class ChatTextRequest(
     val sessionId: String,
@@ -43,3 +43,5 @@ data class ChatSessionSummary(
     val createdAt: Long,
     val updatedAt: Long
 )
+
+

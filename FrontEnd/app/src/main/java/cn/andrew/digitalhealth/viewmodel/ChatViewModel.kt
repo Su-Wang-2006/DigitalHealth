@@ -6,8 +6,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cn.andrew.digitalhealth.chat.AudioPlayer
-import cn.andrew.digitalhealth.data.network.RetrofitClient
+import cn.andrew.digitalhealth.data.AppGraph
+import cn.andrew.digitalhealth.data.model.ChatSessionSummary
 import cn.andrew.digitalhealth.data.model.ChatTextRequest
+import cn.andrew.digitalhealth.data.network.RetrofitClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,7 +22,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
 
-// ChatViewModel.kt
 data class ChatMessage(
     val id: String = UUID.randomUUID().toString(),
     val text: String,
@@ -29,72 +30,104 @@ data class ChatMessage(
     val isImage: Boolean = false,
     val isVoice: Boolean = false,
     val voiceDuration: Int = 0,
-    val voiceFilePath: String? = null,      // 新增：本地音频文件路径
-    val isPlaying: Boolean = false,          // 新增：是否正在播放
-    val playProgress: Float = 0f             // 新增：播放进度 0.0-1.0
+    val voiceFilePath: String? = null,
+    val isPlaying: Boolean = false,
+    val playProgress: Float = 0f
 )
 
 class ChatViewModel : ViewModel() {
 
+    private val repository = AppGraph.chatRepository
     private val baseUrl = RetrofitClient.BASE_URL
 
     var currentSessionId = UUID.randomUUID().toString()
         private set
 
-    val messages = mutableStateListOf(
-        ChatMessage(
-            text = "您好！我是数康宝智能健康助手，请问有什么健康问题我可以帮您解答？",
-            isUser = false
-        )
-    )
+    val messages = mutableStateListOf<ChatMessage>()
+
+    private val _sessionSummaries = MutableStateFlow<List<ChatSessionSummary>>(emptyList())
+    val sessionSummaries: StateFlow<List<ChatSessionSummary>> = _sessionSummaries.asStateFlow()
 
     private val _isAiThinking = MutableStateFlow(false)
     val isAiThinking: StateFlow<Boolean> = _isAiThinking.asStateFlow()
 
-    // 录音状态
     private val _isRecording = MutableStateFlow(false)
     val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
+
     private val audioPlayer = AudioPlayer()
 
-    // 当前播放的消息ID
     private val _playingMessageId = MutableStateFlow<String?>(null)
     val playingMessageId: StateFlow<String?> = _playingMessageId.asStateFlow()
 
-    fun switchSession(sessionId: String = UUID.randomUUID().toString(), welcomeText: String) {
+    init {
+        observeSessions()
+        viewModelScope.launch {
+            switchSession(
+                sessionId = currentSessionId,
+                welcomeText = DEFAULT_WELCOME_TEXT
+            )
+        }
+    }
+
+    fun switchSession(
+        sessionId: String = UUID.randomUUID().toString(),
+        welcomeText: String = DEFAULT_WELCOME_TEXT
+    ) {
         currentSessionId = sessionId
-        messages.clear()
-        messages.add(ChatMessage(text = welcomeText, isUser = false))
+        viewModelScope.launch {
+            val cached = repository.getSessionMessages(sessionId)
+            messages.clear()
+            if (cached.isEmpty()) {
+                val welcomeMessage = ChatMessage(text = welcomeText, isUser = false)
+                messages.add(welcomeMessage)
+                repository.ensureSession(sessionId, DEFAULT_SESSION_TITLE)
+                repository.saveMessage(sessionId, welcomeMessage)
+            } else {
+                messages.addAll(cached)
+            }
+        }
     }
 
     fun sendTextMessage(text: String) {
         if (text.isBlank()) return
-        messages.add(ChatMessage(text = text, isUser = true))
+
+        val userMessage = ChatMessage(text = text, isUser = true)
+        messages.add(userMessage)
 
         viewModelScope.launch {
             _isAiThinking.value = true
             try {
+                repository.saveMessage(currentSessionId, userMessage)
                 val request = ChatTextRequest(sessionId = currentSessionId, message = text)
-                val response = RetrofitClient.apiService.sendChatText(request)
+                val response = repository.sendTextMessage(request)
 
                 if (response.code == 200 && response.data != null) {
-                    messages.add(ChatMessage(text = response.data.reply, isUser = false))
+                    val replyMessage = ChatMessage(text = response.data.reply, isUser = false)
+                    messages.add(replyMessage)
+                    repository.saveMessage(currentSessionId, replyMessage)
                 } else {
-                    messages.add(ChatMessage(text = "服务异常：${response.message}", isUser = false))
+                    val errorMessage = ChatMessage(
+                        text = "服务异常：${response.message}",
+                        isUser = false
+                    )
+                    messages.add(errorMessage)
+                    repository.saveMessage(currentSessionId, errorMessage)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
-                messages.add(ChatMessage(text = "网络请求失败，请检查网络设置。", isUser = false))
+                val errorMessage = ChatMessage(
+                    text = "网络请求失败，请检查网络设置。",
+                    isUser = false
+                )
+                messages.add(errorMessage)
+                repository.saveMessage(currentSessionId, errorMessage)
             } finally {
                 _isAiThinking.value = false
             }
         }
     }
 
-    /**
-     * 发送语音消息（上传音频文件）
-     */
     fun sendVoiceMessage(context: Context, audioFile: File, duration: Int) {
-        // 添加语音消息到列表（显示语音气泡）
         val userVoiceMessage = ChatMessage(
             text = "语音消息",
             isUser = true,
@@ -107,55 +140,55 @@ class ChatViewModel : ViewModel() {
         viewModelScope.launch {
             _isAiThinking.value = true
             try {
-                // 构建 Multipart 表单上传音频
+                repository.saveMessage(currentSessionId, userVoiceMessage)
+
                 val requestFile = audioFile.asRequestBody("audio/m4a".toMediaTypeOrNull())
                 val body = MultipartBody.Part.createFormData("file", audioFile.name, requestFile)
                 val sessionBody = currentSessionId.toRequestBody("text/plain".toMediaTypeOrNull())
-
-                // 调用后端语音接口
-                val response = RetrofitClient.apiService.sendChatVoiceFile(sessionBody, body)
+                val response = repository.sendVoiceFile(sessionBody, body)
 
                 if (response.code == 200 && response.data != null) {
-                    // 显示转文字结果
                     val transcript = response.data.transcript ?: "语音识别失败"
-                    messages.add(ChatMessage(
-                        text = "🎤 \"$transcript\"",
+                    val transcriptMessage = ChatMessage(
+                        text = "\"$transcript\"",
                         isUser = true
-                    ))
+                    )
+                    messages.add(transcriptMessage)
+                    repository.saveMessage(currentSessionId, transcriptMessage)
 
-                    // 添加 AI 回复
-                    messages.add(ChatMessage(
+                    val replyMessage = ChatMessage(
                         text = response.data.reply,
                         isUser = false
-                    ))
+                    )
+                    messages.add(replyMessage)
+                    repository.saveMessage(currentSessionId, replyMessage)
                 } else {
-                    messages.add(ChatMessage(
+                    val errorMessage = ChatMessage(
                         text = "语音识别失败：${response.message}",
                         isUser = false
-                    ))
+                    )
+                    messages.add(errorMessage)
+                    repository.saveMessage(currentSessionId, errorMessage)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
-                messages.add(ChatMessage(
+                val errorMessage = ChatMessage(
                     text = "语音上传失败，请检查网络。",
                     isUser = false
-                ))
+                )
+                messages.add(errorMessage)
+                repository.saveMessage(currentSessionId, errorMessage)
             } finally {
                 _isAiThinking.value = false
             }
         }
     }
 
-    // 图片发送方法（保持之前实现）
     fun sendImageMessage(context: Context, uri: Uri, reportType: String = "检验报告") {
-        // 生成临时的本地图片路径用于预览
-        val tempImageUrl = uri.toString()
-
-        // 1. 立即添加用户图片消息到列表（显示图片预览）
         val userImageMessage = ChatMessage(
             text = "[$reportType]",
             isUser = true,
-            imageUrl = tempImageUrl,
+            imageUrl = uri.toString(),
             isImage = true
         )
         messages.add(userImageMessage)
@@ -163,43 +196,48 @@ class ChatViewModel : ViewModel() {
         viewModelScope.launch {
             _isAiThinking.value = true
             try {
-                // 2. 把系统的 Uri 转换为可以上传的 File
+                repository.saveMessage(currentSessionId, userImageMessage)
+
                 val file = uriToFile(context, uri)
                 if (file == null) {
                     updateMessage(userImageMessage, "[$reportType] 图片读取失败，请重试。")
                     return@launch
                 }
 
-                // 3. 构建 Multipart 表单数据
                 val requestFile = file.asRequestBody("image/*".toMediaTypeOrNull())
                 val body = MultipartBody.Part.createFormData("file", file.name, requestFile)
                 val sessionBody = currentSessionId.toRequestBody("text/plain".toMediaTypeOrNull())
                 val typeBody = reportType.toRequestBody("text/plain".toMediaTypeOrNull())
-
-                // 4. 提交给后端 /api/chat/photo 接口
-                val response = RetrofitClient.apiService.sendChatPhoto(sessionBody, typeBody, body)
+                val response = repository.sendPhoto(sessionBody, typeBody, body)
 
                 if (response.code == 200 && response.data != null) {
-                    // 5. 关键修复：拼接完整 URL
-                    val serverImageUrl = response.data.imageUrl
-                    if (serverImageUrl != null) {
+                    response.data.imageUrl?.let { serverImageUrl ->
                         val fullImageUrl = buildFullImageUrl(serverImageUrl)
                         updateMessage(userImageMessage, "[$reportType]", fullImageUrl)
                     }
 
-                    // 6. 添加 AI 回复消息
-                    messages.add(ChatMessage(
+                    val replyMessage = ChatMessage(
                         text = response.data.reply,
                         isUser = false
-                    ))
+                    )
+                    messages.add(replyMessage)
+                    repository.saveMessage(currentSessionId, replyMessage)
                 } else {
-                    updateMessage(userImageMessage, "[$reportType] 解读失败: ${response.message}")
+                    updateMessage(userImageMessage, "[$reportType] 解读失败：${response.message}")
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
                 updateMessage(userImageMessage, "[$reportType] 图片上传失败，请检查网络或图片格式。")
             } finally {
                 _isAiThinking.value = false
+            }
+        }
+    }
+
+    private fun observeSessions() {
+        viewModelScope.launch {
+            repository.observeSessions().collect { sessions ->
+                _sessionSummaries.value = sessions
             }
         }
     }
@@ -219,6 +257,9 @@ class ChatViewModel : ViewModel() {
                 text = text,
                 imageUrl = imageUrl ?: oldMessage.imageUrl
             )
+            viewModelScope.launch {
+                repository.saveMessage(currentSessionId, messages[index])
+            }
         }
     }
 
@@ -241,13 +282,8 @@ class ChatViewModel : ViewModel() {
     fun playVoiceMessage(message: ChatMessage) {
         val filePath = message.voiceFilePath ?: return
         val file = File(filePath)
-        if (!file.exists()) {
-            // 如果是服务器返回的语音，需要先下载
-            // TODO: 下载逻辑
-            return
-        }
+        if (!file.exists()) return
 
-        // 如果当前正在播放这条消息，则停止
         if (_playingMessageId.value == message.id) {
             audioPlayer.stop()
             updateMessagePlayingState(message.id, false, 0f)
@@ -255,13 +291,11 @@ class ChatViewModel : ViewModel() {
             return
         }
 
-        // 停止之前的播放
         audioPlayer.stop()
         _playingMessageId.value?.let { prevId ->
             updateMessagePlayingState(prevId, false, 0f)
         }
 
-        // 开始播放
         _playingMessageId.value = message.id
         updateMessagePlayingState(message.id, true, 0f)
 
@@ -281,9 +315,6 @@ class ChatViewModel : ViewModel() {
         )
     }
 
-    /**
-     * 更新消息播放状态
-     */
     private fun updateMessagePlayingState(messageId: String, isPlaying: Boolean, progress: Float) {
         val index = messages.indexOfFirst { it.id == messageId }
         if (index != -1) {
@@ -307,7 +338,11 @@ class ChatViewModel : ViewModel() {
     override fun onCleared() {
         super.onCleared()
         audioPlayer.release()
-        clearVoiceFiles()  // 页面关闭时再清理
+        clearVoiceFiles()
     }
 
+    companion object {
+        const val DEFAULT_SESSION_TITLE = "新的健康问答"
+        const val DEFAULT_WELCOME_TEXT = "新的对话已开启，请随时提问。"
+    }
 }

@@ -58,6 +58,10 @@ import cn.andrew.digitalhealth.chat.AudioRecorder
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlin.random.Random
 
 // =======================
@@ -76,7 +80,9 @@ private val voiceRed = Color(0xFFFF5252)
 data class ChatSession(
     val id: String,
     val title: String,
-    val dateCategory: String
+    val dateCategory: String,
+    val subtitle: String = "",
+    val timeLabel: String = ""
 )
 
 // =======================
@@ -94,6 +100,18 @@ fun ChatScreen(
     val messages = viewModel.messages
     val isAiThinking by viewModel.isAiThinking.collectAsState()
     val currentSessionId = viewModel.currentSessionId
+    val persistedSessions by viewModel.sessionSummaries.collectAsState()
+    val actualHistorySessions = remember(persistedSessions) {
+        persistedSessions.map { session ->
+            ChatSession(
+                id = session.id,
+                title = session.title,
+                dateCategory = buildDateCategory(session.updatedAt),
+                subtitle = session.lastMessage,
+                timeLabel = buildTimeLabel(session.updatedAt)
+            )
+        }
+    }
 
     var inputText by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
@@ -178,15 +196,15 @@ fun ChatScreen(
             gesturesEnabled = drawerState.isOpen,
             drawerContent = {
                 HistoryDrawerContent(
-                    sessions = historySessions,
+                    sessions = actualHistorySessions,
                     currentSessionId = currentSessionId,
                     onNewChat = {
                         coroutineScope.launch { drawerState.close() }
-                        viewModel.switchSession(welcomeText = "新的对话已开启，请随时提问。")
+                        viewModel.switchSession(welcomeText = ChatViewModel.DEFAULT_WELCOME_TEXT)
                     },
                     onSessionClick = { session ->
                         coroutineScope.launch { drawerState.close() }
-                        viewModel.switchSession(sessionId = session.id, welcomeText = "加载了历史记录：${session.title}")
+                        viewModel.switchSession(sessionId = session.id, welcomeText = session.title)
                     }
                 )
             }
@@ -859,20 +877,57 @@ fun HistoryItem(session: ChatSession, isActive: Boolean, onClick: () -> Unit) {
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.Top
         ) {
             Icon(Icons.Default.ChatBubbleOutline, null, tint = iconTint, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(14.dp))
-            Text(
-                session.title,
-                fontSize = 14.sp,
-                color = contentColor,
-                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    session.title,
+                    fontSize = 14.sp,
+                    color = contentColor,
+                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (session.subtitle.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        session.subtitle,
+                        fontSize = 12.sp,
+                        color = Color(0xFF8E9299),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (session.timeLabel.isNotBlank()) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    session.timeLabel,
+                    fontSize = 11.sp,
+                    color = Color(0xFF9AA0A6)
+                )
+            }
         }
     }
+}
+
+private fun buildDateCategory(timestamp: Long): String {
+    val date = Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()).toLocalDate()
+    val today = LocalDate.now()
+    return when (date) {
+        today -> "今天"
+        today.minusDays(1) -> "昨天"
+        else -> "更早"
+    }
+}
+
+private fun buildTimeLabel(timestamp: Long): String {
+    return Instant.ofEpochMilli(timestamp)
+        .atZone(ZoneId.systemDefault())
+        .toLocalTime()
+        .format(DateTimeFormatter.ofPattern("HH:mm"))
 }
 
 // =======================

@@ -1,13 +1,13 @@
-﻿package cn.andrew.digitalhealth.viewmodel
+package cn.andrew.digitalhealth.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cn.andrew.digitalhealth.data.AppGraph
 import cn.andrew.digitalhealth.data.model.EditCategory
 import cn.andrew.digitalhealth.data.model.EditMetricItem
 import cn.andrew.digitalhealth.data.model.MetricItem
-import cn.andrew.digitalhealth.metric.MetricItemDto
 import cn.andrew.digitalhealth.data.model.MetricValue
-import cn.andrew.digitalhealth.data.network.RetrofitClient
+import cn.andrew.digitalhealth.metric.MetricItemDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,11 +16,11 @@ import kotlinx.coroutines.launch
 
 class MetricViewModel : ViewModel() {
 
-    // 主页卡片用（只截取最新的2条）
+    private val repository = AppGraph.metricRepository
+
     private val _metricsList = MutableStateFlow<List<MetricItem>>(emptyList())
     val metricsList: StateFlow<List<MetricItem>> = _metricsList.asStateFlow()
 
-    // 详情页画图用（全量原始数据）
     private val _rawMetricsList = MutableStateFlow<List<MetricItemDto>>(emptyList())
     val rawMetricsList: StateFlow<List<MetricItemDto>> = _rawMetricsList.asStateFlow()
 
@@ -34,24 +34,12 @@ class MetricViewModel : ViewModel() {
         loadEditMockData()
     }
 
-    // limit=30 保证后端返回足够的数据画折线图
     fun loadMemberMetrics(memberId: Long, limit: Int = 30) {
         viewModelScope.launch {
             try {
-                // 注意：如果你的 ApiService 还没加 limit 参数，会在这里报错，加上即可
-                val response = RetrofitClient.apiService.getMemberMetrics(memberId, limit)
-                if (response.code == 200) {
-                    val items = response.data?.items.orEmpty()
-
-                    // 1. 保存全量原始数据给详情页
-                    _rawMetricsList.value = items
-
-                    // 2. 主页只展示编辑页已选中的指标；无数据时补占位卡片
-                    _metricsList.value = buildSelectedMetricCards(items)
-                } else {
-                    _metricsList.value = emptyList()
-                    _rawMetricsList.value = emptyList()
-                }
+                val items = repository.fetchMemberMetrics(memberId, limit)
+                _rawMetricsList.value = items
+                _metricsList.value = buildSelectedMetricCards(items)
             } catch (_: Exception) {
                 _metricsList.value = emptyList()
                 _rawMetricsList.value = emptyList()

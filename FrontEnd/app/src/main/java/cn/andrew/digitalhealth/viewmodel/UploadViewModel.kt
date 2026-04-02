@@ -7,10 +7,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cn.andrew.digitalhealth.data.network.RetrofitClient
-import cn.andrew.digitalhealth.ui.screen.common.ArchiveFile
+import cn.andrew.digitalhealth.data.AppGraph
 import cn.andrew.digitalhealth.data.model.ArchiveItem
 import cn.andrew.digitalhealth.data.model.UploadTask
+import cn.andrew.digitalhealth.ui.screen.common.ArchiveFile
 import cn.andrew.digitalhealth.util.FileUploadHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +24,9 @@ import java.util.UUID
 private const val TAG = "UploadViewModel"
 
 class UploadViewModel : ViewModel() {
+
+    private val repository = AppGraph.archiveRepository
+
     var errorMessage by mutableStateOf<String?>(null)
     var isLoading by mutableStateOf(false)
 
@@ -34,18 +37,12 @@ class UploadViewModel : ViewModel() {
     var aiResult by mutableStateOf<String?>(null)
     var isAnalyzing by mutableStateOf(false)
 
-    // 新增：格式化后的结构化数据
     var structuredDataFormatted by mutableStateOf<String?>(null)
         private set
 
-    // 关键新增：上传任务队列
     private val _uploadTasks = MutableStateFlow<List<UploadTask>>(emptyList())
     val uploadTasks: StateFlow<List<UploadTask>> = _uploadTasks
 
-    /**
-     * 重构后的上传档案：非阻塞式后台上传
-     * @param memberName 传入成员姓名用于卡片显示
-     */
     fun uploadArchives(
         context: Context,
         memberId: Long,
@@ -56,22 +53,18 @@ class UploadViewModel : ViewModel() {
         onFinishRoute: () -> Unit
     ) {
         if (files.isEmpty()) {
-            errorMessage = "请先添加档案图片"
+            errorMessage = "璇峰厛娣诲姞妗ｆ鍥剧墖"
             return
         }
 
-        // 1. 创建任务并加入队列
         val taskId = UUID.randomUUID().toString()
         val newTask = UploadTask(id = taskId, memberName = memberName)
         _uploadTasks.value = _uploadTasks.value + newTask
 
-        // 2. 立即通知 UI 返回主页
         onFinishRoute()
 
-        // 3. 在后台启动协程处理上传
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                // 准备参数
                 val memberIdPart = memberId.toString().toRequestBody("text/plain".toMediaTypeOrNull())
                 val reportTypePart = reportType.toRequestBody("text/plain".toMediaTypeOrNull())
                 val reportDatePart = reportDate.toRequestBody("text/plain".toMediaTypeOrNull())
@@ -79,10 +72,9 @@ class UploadViewModel : ViewModel() {
                     FileUploadHelper.uriToMultipartPart(context, archiveFile.uri, "files")
                 }
 
-                if (fileParts.isEmpty()) throw Exception("图片处理失败")
+                if (fileParts.isEmpty()) throw Exception("鍥剧墖澶勭悊澶辫触")
 
-                // 发起请求
-                val response = RetrofitClient.apiService.uploadArchive(
+                val response = repository.uploadArchive(
                     memberId = memberIdPart,
                     reportType = reportTypePart,
                     reportDate = reportDatePart,
@@ -90,18 +82,14 @@ class UploadViewModel : ViewModel() {
                 )
 
                 if (response.code == 200) {
-                    Log.d(TAG, "后台上传成功: taskId=$taskId")
-                    // 上传成功后，从队列中移除任务
+                    Log.d(TAG, "鍚庡彴涓婁紶鎴愬姛: taskId=$taskId")
                     _uploadTasks.value = _uploadTasks.value.filter { it.id != taskId }
-
-                    // 可选：上传成功后刷新列表
                     fetchArchives(memberId)
                 } else {
-                    throw Exception(response.msg ?: "服务器响应异常")
+                    throw Exception(response.msg)
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "后台上传失败", e)
-                // 更新队列中的任务状态为错误，方便用户重试或知情
+                Log.e(TAG, "鍚庡彴涓婁紶澶辫触", e)
                 _uploadTasks.value = _uploadTasks.value.map {
                     if (it.id == taskId) it.copy(isUploading = false, isError = true, errorMsg = e.message)
                     else it
@@ -110,36 +98,29 @@ class UploadViewModel : ViewModel() {
         }
     }
 
-    // 移除失败的任务
     fun removeTask(taskId: String) {
         _uploadTasks.value = _uploadTasks.value.filter { it.id != taskId }
     }
 
-    /**
-     * 获取成员的报告列表
-     * @param memberId 成员ID
-     */
     fun fetchArchives(memberId: Long) {
         viewModelScope.launch {
             try {
                 isLoading = true
                 errorMessage = null
 
-                val response = RetrofitClient.apiService.getArchiveList(memberId)
+                archiveList = repository.fetchArchives(memberId)
 
-                Log.d("UploadVM", "==== 接口返回原始数据 ====")
-                Log.d("UploadVM", "状态码: ${response.code}")
-                Log.d("UploadVM", "消息内容: ${response.msg}")
+                Log.d("UploadVM", "==== 妗ｆ鏁版嵁宸插姞杞?====")
+                Log.d("UploadVM", "鏁伴噺: ${archiveList.size}")
 
-                if (response.code == 200) {
-                    archiveList = response.data ?: emptyList()
-                    Log.d(TAG, "获取档案列表成功，数量: ${archiveList.size}")
+                if (archiveList.isNotEmpty()) {
+                    Log.d(TAG, "鑾峰彇妗ｆ鍒楄〃鎴愬姛锛屾暟閲? ${archiveList.size}")
                 } else {
-                    errorMessage = response.msg
+                    errorMessage = "鑾峰彇妗ｆ鍒楄〃澶辫触"
                     archiveList = emptyList()
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "获取列表异常", e)
+                Log.e(TAG, "鑾峰彇鍒楄〃寮傚父", e)
                 archiveList = emptyList()
             } finally {
                 isLoading = false
@@ -147,58 +128,38 @@ class UploadViewModel : ViewModel() {
         }
     }
 
-    /**
-     * 获取报告详情，包含 ai_summary 和 structured_data
-     * @param reportId 报告ID
-     */
     fun fetchReportDetail(reportId: Long) {
         viewModelScope.launch {
             isAnalyzing = true
             errorMessage = null
             try {
-                Log.d(TAG, "获取报告详情: reportId=$reportId")
-                val response = RetrofitClient.apiService.getReportDetail(reportId)
+                Log.d(TAG, "鑾峰彇鎶ュ憡璇︽儏: reportId=$reportId")
+                val item = repository.fetchReportDetail(reportId)
 
-                if (response.code == 200) {
-                    response.data?.let { item ->
-                        selectedArchiveItem = item
-                        aiResult = item.aiSummary
-                        structuredDataFormatted = formatStructuredData(item.structuredData)
-                        Log.d(TAG, "获取详情成功: aiSummary=${item.aiSummary?.take(50)}...")
-                    }
+                if (item != null) {
+                    selectedArchiveItem = item
+                    aiResult = item.aiSummary
+                    structuredDataFormatted = formatStructuredData(item.structuredData)
+                    Log.d(TAG, "鑾峰彇璇︽儏鎴愬姛: aiSummary=${item.aiSummary?.take(50)}...")
                 } else {
-                    errorMessage = response.msg ?: "获取详情失败"
+                    errorMessage = "鑾峰彇璇︽儏澶辫触"
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "获取详情异常", e)
-                errorMessage = "获取详情失败: ${e.message}"
+                Log.e(TAG, "鑾峰彇璇︽儏寮傚父", e)
+                errorMessage = "鑾峰彇璇︽儏澶辫触: ${e.message}"
             } finally {
                 isAnalyzing = false
             }
         }
     }
 
-    /**
-     * 格式化结构化数据
-     */
     private fun formatStructuredData(jsonString: String?): String {
-        if (jsonString.isNullOrEmpty()) return "暂无结构化数据"
+        if (jsonString.isNullOrEmpty()) return "鏆傛棤缁撴瀯鍖栨暟鎹?"
         return try {
-            val json = JSONObject(jsonString)
-            json.toString(2)
-        } catch (e: Exception) {
+            JSONObject(jsonString).toString(2)
+        } catch (_: Exception) {
             jsonString
         }
-    }
-
-    private fun prepareRequest() {
-        isLoading = true
-        errorMessage = null
-    }
-
-    private fun handleException(e: Exception) {
-        errorMessage = "网络请求错误: ${e.localizedMessage}"
-        Log.e(TAG, "请求异常", e)
     }
 
     fun clearError() {

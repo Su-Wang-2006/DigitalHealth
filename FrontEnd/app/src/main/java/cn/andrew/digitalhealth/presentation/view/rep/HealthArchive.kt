@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import cn.andrew.digitalhealth.presentation.viewmodel.MemberViewModel
-import cn.andrew.digitalhealth.core.network.RetrofitClient.BASE_URL
+import cn.andrew.digitalhealth.core.network.NetworkConfig.BASE_URL
 import cn.andrew.digitalhealth.presentation.model.ArchiveItem
 import cn.andrew.digitalhealth.presentation.viewmodel.UploadViewModel
 

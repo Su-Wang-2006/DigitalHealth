@@ -86,7 +86,7 @@ fun MetricDetailScreen(
                             Icon(Icons.Rounded.ArrowBackIosNew, contentDescription = "返回")
                         }
                     },
-                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = Color.Transparent)
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
                 )
 
                 LazyColumn(

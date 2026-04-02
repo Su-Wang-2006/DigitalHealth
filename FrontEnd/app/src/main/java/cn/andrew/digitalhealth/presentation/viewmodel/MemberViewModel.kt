@@ -2,12 +2,12 @@ package cn.andrew.digitalhealth.presentation.viewmodel
 
 import android.content.Context
 import android.net.Uri
-import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cn.andrew.digitalhealth.core.logging.AppLogger
 import cn.andrew.digitalhealth.core.util.FileUploadHelper
 import cn.andrew.digitalhealth.domain.request.CreateMemberCommand
 import cn.andrew.digitalhealth.domain.usecase.member.CreateMemberUseCase
@@ -58,7 +58,7 @@ class MemberViewModel @Inject constructor(
         selectedMemberName = name
         selectedMemberGender = gender
         selectedMemberAge = calculateAge(birthday)
-        Log.d(TAG, "Selected member: $name / $gender")
+        AppLogger.d(TAG, "Selected member: $name / $gender")
     }
 
     fun fetchPrimaryMember() {
@@ -75,7 +75,7 @@ class MemberViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 errorMessage = "网络错误: ${e.localizedMessage}"
-                Log.e(TAG, "fetchPrimaryMember failed", e)
+                AppLogger.e(TAG, "fetchPrimaryMember failed", e)
             } finally {
                 isLoading = false
             }
@@ -93,7 +93,7 @@ class MemberViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 errorMessage = "网络错误: ${e.localizedMessage}"
-                Log.e(TAG, "fetchMemberList failed", e)
+                AppLogger.e(TAG, "fetchMemberList failed", e)
             } finally {
                 isLoading = false
             }

@@ -27,7 +27,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.*
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Text
-import cn.andrew.digitalhealth.core.network.RetrofitClient.BASE_URL
+import cn.andrew.digitalhealth.core.network.NetworkConfig.BASE_URL
 import java.util.Calendar
 
 // ==========================================

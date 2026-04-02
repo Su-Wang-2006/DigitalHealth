@@ -5,7 +5,7 @@ import android.net.Uri
 import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cn.andrew.digitalhealth.core.network.RetrofitClient
+import cn.andrew.digitalhealth.core.network.NetworkConfig
 import cn.andrew.digitalhealth.core.util.FileUploadHelper
 import cn.andrew.digitalhealth.domain.request.ChatPhotoCommand
 import cn.andrew.digitalhealth.domain.request.ChatTextCommand
@@ -53,7 +53,7 @@ class ChatViewModel @Inject constructor(
     private val sendChatPhotoUseCase: SendChatPhotoUseCase
 ) : ViewModel() {
 
-    private val baseUrl = RetrofitClient.BASE_URL
+    private val baseUrl = NetworkConfig.BASE_URL
 
     var currentSessionId = UUID.randomUUID().toString()
         private set

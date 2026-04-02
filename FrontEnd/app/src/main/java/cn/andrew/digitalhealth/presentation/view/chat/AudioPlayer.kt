@@ -4,6 +4,7 @@ package cn.andrew.digitalhealth.presentation.view.chat
 import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
+import cn.andrew.digitalhealth.core.logging.AppLogger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,6 +12,9 @@ import java.io.File
 import java.io.IOException
 
 class AudioPlayer {
+    private companion object {
+        const val TAG = "AudioPlayer"
+    }
 
     private var mediaPlayer: MediaPlayer? = null
     private var progressHandler: Handler? = null
@@ -79,7 +83,7 @@ class AudioPlayer {
                 progressHandler?.post(progressRunnable!!)
             }
         } catch (e: IOException) {
-            e.printStackTrace()
+            AppLogger.e(TAG, "Failed to play audio", e)
             onError(e)
         }
     }
@@ -93,7 +97,7 @@ class AudioPlayer {
                 release()
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            AppLogger.e(TAG, "Failed to stop audio", e)
         }
         mediaPlayer = null
         _isPlaying.value = false
@@ -122,6 +126,7 @@ class AudioPlayer {
                 duration
             }
         } catch (e: Exception) {
+            AppLogger.e(TAG, "Failed to get audio duration", e)
             0
         }
     }

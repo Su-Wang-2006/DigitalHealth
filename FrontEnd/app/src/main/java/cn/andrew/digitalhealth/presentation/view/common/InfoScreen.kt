@@ -166,7 +166,7 @@ fun EditProfileScreen(
             val imageFile = File.createTempFile("JPEG_${timeStamp}_", ".jpg", storageDir)
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", imageFile)
         } catch (e: Exception) {
-            e.printStackTrace()
+            cn.andrew.digitalhealth.core.logging.AppLogger.e("InfoScreen", "Failed to create temp image uri", e)
             Toast.makeText(context, "创建临时文件失败", Toast.LENGTH_SHORT).show()
             null
         }
@@ -185,7 +185,7 @@ fun EditProfileScreen(
                 topBar = {
                     CenterAlignedTopAppBar(
                         title = { Text("完善个人信息", color = BrandBlue, fontSize = 18.sp, fontWeight = FontWeight.Bold) },
-                        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = Color.Transparent),
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                         navigationIcon = {
                             IconButton(onClick = onBack) {
                                 Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = BrandBlue)

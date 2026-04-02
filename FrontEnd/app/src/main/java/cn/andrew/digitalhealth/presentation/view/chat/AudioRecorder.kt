@@ -5,6 +5,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import androidx.annotation.RequiresPermission
+import cn.andrew.digitalhealth.core.logging.AppLogger
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -12,20 +13,19 @@ import java.io.RandomAccessFile
 import kotlin.concurrent.thread
 
 class AudioRecorder(private val context: Context) {
-
-    private var audioRecord: AudioRecord? = null
-    private var outputFile: File? = null
-    private var isRecording = false
-    private var recordingThread: Thread? = null
-
-    // WAV 鏍煎紡鍙傛暟锛堢櫨搴?ASR 鎺ㄨ崘锛?
-    companion object {
+    private companion object {
+        const val TAG = "AudioRecorder"
         const val SAMPLE_RATE = 16000        // 16kHz
         const val CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO
         const val AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT
         const val BITS_PER_SAMPLE = 16
         const val CHANNELS = 1
     }
+
+    private var audioRecord: AudioRecord? = null
+    private var outputFile: File? = null
+    private var isRecording = false
+    private var recordingThread: Thread? = null
 
     private val bufferSize: Int by lazy {
         AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT)
@@ -83,7 +83,7 @@ class AudioRecorder(private val context: Context) {
             updateWavHeader(outputFile!!, totalAudioLen)
 
         } catch (e: IOException) {
-            e.printStackTrace()
+            AppLogger.e(TAG, "Failed to write audio data", e)
         }
     }
 
@@ -95,7 +95,7 @@ class AudioRecorder(private val context: Context) {
         try {
             audioRecord?.stop()
         } catch (e: Exception) {
-            e.printStackTrace()
+            AppLogger.e(TAG, "Failed to stop recording", e)
         }
 
         audioRecord?.release()
@@ -168,7 +168,7 @@ class AudioRecorder(private val context: Context) {
                 raf.write(intToByteArray(totalAudioLen.toInt()))
             }
         } catch (e: IOException) {
-            e.printStackTrace()
+            AppLogger.e(TAG, "Failed to update wav header", e)
         }
     }
 

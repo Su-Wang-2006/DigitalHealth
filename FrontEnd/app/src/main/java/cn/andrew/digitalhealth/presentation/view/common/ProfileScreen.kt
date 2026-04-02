@@ -32,7 +32,7 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import cn.andrew.digitalhealth.presentation.model.MemberItem
 import cn.andrew.digitalhealth.presentation.viewmodel.MemberViewModel
-import cn.andrew.digitalhealth.core.network.RetrofitClient.BASE_URL
+import cn.andrew.digitalhealth.core.network.NetworkConfig.BASE_URL
 
 // 主题色定义（假设你项目中有定义）
 
@@ -288,7 +288,7 @@ fun ProfilePageScreen(
                     "意见反馈",
                     ""
                 )
-                Divider(
+                HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     thickness = 0.5.dp,
                     color = Color(0xFFF5F5F5)
@@ -322,7 +322,7 @@ fun ProfilePageScreen(
                 color = Color.White
             ) {
                 Column {
-                    Divider(thickness = 0.5.dp, color = Color(0xFFF2F2F2))
+                    HorizontalDivider(thickness = 0.5.dp, color = Color(0xFFF2F2F2))
                     Row(
                         modifier = Modifier
                             .fillMaxSize()

@@ -170,7 +170,7 @@ fun MainPageScreen(
         ) {
             Surface(modifier = Modifier.fillMaxWidth().height(95.dp), shape = RectangleShape, color = Color.White) {
                 Column {
-                    Divider(thickness = 0.5.dp, color = Color(0xFFF2F2F2))
+                    HorizontalDivider(thickness = 0.5.dp, color = Color(0xFFF2F2F2))
                     Row(
                         modifier = Modifier.fillMaxSize().navigationBarsPadding().padding(top = 20.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,

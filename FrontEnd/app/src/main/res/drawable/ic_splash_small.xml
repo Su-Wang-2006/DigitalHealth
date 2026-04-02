@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 使用 inset 标签，相当于给图片加了一圈透明的厚边框 -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_splash_logo"
+    android:inset="36dp" /> <!-- 👈 核心秘诀在这里！ -->

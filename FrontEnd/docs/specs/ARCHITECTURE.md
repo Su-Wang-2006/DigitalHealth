@@ -1,23 +1,31 @@
-# FrontEnd Architecture Spec
+# FrontEnd 架构说明
 
-## Scope
+## 目标
 
-This document defines the frontend layering rules for the Android app under `D:\DigitalHealth\FrontEnd`.
-
-Target architecture:
+当前 Android 前端继续遵循以下原则：
 
 - MVVM
 - Repository Pattern
 - Clean Architecture
-- Hilt-based dependency injection
+- Hilt 依赖注入
+- UI 按业务域拆分，而不是按历史缩写拆分
 
-## Layer Structure
+## 分层结构
 
 ```text
 presentation
 |- activity
 |- navigation
-|- view
+|- ui
+|  |- auth
+|  |- archive
+|  |- chat
+|  |- common
+|  |- home
+|  |- member
+|  |- metric
+|  |- organ
+|  `- profile
 |- viewmodel
 |- model
 `- mapper
@@ -43,199 +51,73 @@ data
 
 core
 |- database
+|- logging
 |- network
 |- session
 `- util
 
 di
 `- hilt modules
-
-app
-`- application entry
 ```
 
-## Dependency Direction
+## UI 组织规则
 
-Allowed dependency direction:
+`presentation/ui` 按“业务域 + screen/component”划分：
+
+- `auth/screen`
+  登录、注册相关页面。
+- `archive/screen`
+  档案上传、档案时间线、AI 解读详情。
+- `chat/screen`
+  问答入口页、聊天主页面。
+- `chat/component`
+  聊天专用的音频播放与录音工具。
+- `common/component`
+  多业务复用的通用 UI 组件与样式常量。
+- `home/screen`
+  首页容器页与首页局部组合内容。
+- `member/screen`
+  成员创建与资料编辑页面。
+- `metric/screen`
+  指标总览、编辑、详情。
+- `organ/screen`
+  健康画像、器官详情。
+- `profile/screen`
+  我的页。
+
+## 依赖方向
+
+允许：
 
 ```text
-view -> viewmodel
+ui/screen -> viewmodel
 viewmodel -> usecase
-usecase -> domain repository interface
-data repository impl -> datasource/local/remote
-data repository impl -> domain repository interface
-datasource -> data model / local entity
-presentation mapper -> domain -> presentation model
-data mapper -> data model/local entity -> domain
+usecase -> domain.repository
+data.repository -> datasource/local/remote
+mapper(data) -> domain
+mapper(presentation) -> ui model
 ```
 
-Disallowed dependency direction:
+不允许：
 
 - `domain -> data`
 - `domain -> presentation`
 - `data -> presentation`
-- `view -> repository`
+- `ui -> repository`
 - `viewmodel -> datasource`
-- `presentation -> data.model`
+- `ui -> data.model`
 
-## Layer Responsibilities
+## 命名规则
 
-### presentation
+- 页面文件优先使用正式业务名，例如 `ArchiveDetailScreen.kt`
+- 组件文件使用职责名，例如 `CameraActionPopup.kt`
+- 避免继续使用 `common/prof/rep` 这类历史缩写目录
+- 通用可复用组件进入 `ui/common/component`
+- 单业务专属组件优先留在对应业务目录下
 
-Responsibilities:
+## 维护要求
 
-- Compose UI
-- UI state management
-- screen navigation
-- mapping domain models to UI models
-
-Rules:
-
-- `view` only talks to `viewmodel`
-- `viewmodel` only talks to `usecase`
-- `viewmodel` exposes `presentation.model` or Compose-friendly state
-- no Retrofit, Room, DAO, DTO, or repository implementation access
-
-### domain
-
-Responsibilities:
-
-- business entities
-- business requests and results
-- repository interfaces
-- use cases
-
-Rules:
-
-- pure business layer
-- no Android framework dependency
-- no Retrofit/Room/DTO dependency
-- no UI model dependency
-
-### data
-
-Responsibilities:
-
-- repository implementations
-- remote/local data access
-- DTO definitions
-- Room entity/DAO conversions
-- mapping external data to domain
-
-Rules:
-
-- may depend on `domain`
-- must not depend on `presentation`
-- repository implementation is the only place that coordinates local and remote sources
-
-### core
-
-Responsibilities:
-
-- Retrofit setup
-- Room setup
-- session/token storage
-- reusable helpers
-
-Rules:
-
-- no business logic
-- no screen-specific logic
-
-### di
-
-Responsibilities:
-
-- Hilt modules
-- binding interfaces to implementations
-- providing framework-level singletons
-
-Rules:
-
-- do not place business logic here
-
-## Model Separation
-
-The project uses four model categories and they must stay separated:
-
-1. `data.model`
-   Remote DTOs and transport models.
-2. `data.local.entity`
-   Room persistence models.
-3. `domain.entity/request/result`
-   Business-facing models.
-4. `presentation.model`
-   UI-facing models and state payloads.
-
-Mapping rules:
-
-- `data -> domain` through `data.mapper` or `data.local.mapper`
-- `domain -> presentation` through `presentation.mapper`
-- do not skip layers by reusing DTOs directly in UI
-
-## Standard Flow
-
-Read flow:
-
-```text
-Composable
--> ViewModel
--> UseCase
--> Domain Repository Interface
--> Data Repository Impl
--> Remote/Local DataSource
--> Mapper
--> Domain Entity
--> Presentation Mapper
--> UI Model / UI State
-```
-
-Write flow:
-
-```text
-Composable event
--> ViewModel
--> Domain Request
--> UseCase
--> Domain Repository Interface
--> Data Repository Impl
--> Remote/Local DataSource
--> Domain Result
--> Presentation Mapper
--> UI State update
-```
-
-## Implementation Rules
-
-When adding new features:
-
-1. Add domain entity/request/result if the feature introduces business data.
-2. Define repository interface in `domain.repository`.
-3. Add use case in `domain.usecase`.
-4. Implement repository in `data.repository`.
-5. Add DTOs in `data.model` and Room entities in `data.local.entity` when needed.
-6. Expose only UI-friendly state from `presentation.viewmodel`.
-7. Inject dependencies with Hilt only.
-
-## Anti-Patterns
-
-The following are not allowed:
-
-- importing `data.model` inside `presentation.view`
-- importing `data.model` inside `domain`
-- importing `presentation.*` inside `data`
-- calling Retrofit directly from `ViewModel`
-- calling DAO directly from `ViewModel`
-- putting request-body construction logic inside `domain`
-- using `AppGraph`-style manual service locator instead of Hilt
-
-## Current Canonical Entry Points
-
-- Application: `app/DigitalHealthApp.kt`
-- Activity entry: `presentation/activity/MainActivity.kt`
-- Navigation: `presentation/navigation/AppNavigation.kt`
-- DI modules: `di/*.kt`
-
-## Maintenance Note
-
-If a future change compiles but introduces any forbidden cross-layer dependency, it should be treated as an architecture regression and corrected before merge.
+- 新增页面时先决定它属于哪个业务域
+- 只有跨多个业务复用的组件才进入 `ui/common/component`
+- 如果只是某一页内部使用，优先留在该页面文件或该业务目录内
+- 发现中文乱码时必须直接修正文案，不要继续保留错误字符串

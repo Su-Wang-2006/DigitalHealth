@@ -19,7 +19,7 @@ import cn.andrew.digitalhealth.domain.usecase.chat.SendChatTextUseCase
 import cn.andrew.digitalhealth.domain.usecase.chat.SendChatVoiceFileUseCase
 import cn.andrew.digitalhealth.presentation.mapper.toUiModel
 import cn.andrew.digitalhealth.presentation.model.ChatSessionSummary
-import cn.andrew.digitalhealth.presentation.view.chat.AudioPlayer
+import cn.andrew.digitalhealth.presentation.ui.chat.component.AudioPlayer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -117,12 +117,18 @@ class ChatViewModel @Inject constructor(
                     messages.add(replyMessage)
                     saveChatMessageUseCase(currentSessionId, replyMessage.toDomain())
                 } else {
-                    val errorMessage = ChatMessage(text = "服务异常：${response.message}", isUser = false)
+                    val errorMessage = ChatMessage(
+                        text = "服务异常：${response.message}",
+                        isUser = false
+                    )
                     messages.add(errorMessage)
                     saveChatMessageUseCase(currentSessionId, errorMessage.toDomain())
                 }
             } catch (_: Exception) {
-                val errorMessage = ChatMessage(text = "网络请求失败，请检查网络设置。", isUser = false)
+                val errorMessage = ChatMessage(
+                    text = "网络请求失败，请检查网络设置。",
+                    isUser = false
+                )
                 messages.add(errorMessage)
                 saveChatMessageUseCase(currentSessionId, errorMessage.toDomain())
             } finally {
@@ -161,12 +167,18 @@ class ChatViewModel @Inject constructor(
                     messages.add(replyMessage)
                     saveChatMessageUseCase(currentSessionId, replyMessage.toDomain())
                 } else {
-                    val errorMessage = ChatMessage(text = "语音识别失败：${response.message}", isUser = false)
+                    val errorMessage = ChatMessage(
+                        text = "语音识别失败：${response.message}",
+                        isUser = false
+                    )
                     messages.add(errorMessage)
                     saveChatMessageUseCase(currentSessionId, errorMessage.toDomain())
                 }
             } catch (_: Exception) {
-                val errorMessage = ChatMessage(text = "语音上传失败，请检查网络。", isUser = false)
+                val errorMessage = ChatMessage(
+                    text = "语音上传失败，请检查网络。",
+                    isUser = false
+                )
                 messages.add(errorMessage)
                 saveChatMessageUseCase(currentSessionId, errorMessage.toDomain())
             } finally {

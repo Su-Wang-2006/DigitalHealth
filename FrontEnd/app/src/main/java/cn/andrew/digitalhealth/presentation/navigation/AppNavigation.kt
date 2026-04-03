@@ -9,28 +9,26 @@ import androidx.navigation.navArgument
 import androidx.navigation.NavType
 import android.net.Uri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import cn.andrew.digitalhealth.presentation.view.common.UploadArchiveScreen
+import cn.andrew.digitalhealth.presentation.ui.archive.screen.AIReportDetailScreen
+import cn.andrew.digitalhealth.presentation.ui.archive.screen.UploadArchiveScreen
+import cn.andrew.digitalhealth.presentation.ui.auth.screen.LoginPage
+import cn.andrew.digitalhealth.presentation.ui.auth.screen.RegisterScreen
+import cn.andrew.digitalhealth.presentation.ui.chat.screen.ChatScreen
+import cn.andrew.digitalhealth.presentation.ui.home.screen.MainPageScreen
+import cn.andrew.digitalhealth.presentation.ui.member.screen.EditProfileScreen
+import cn.andrew.digitalhealth.presentation.ui.metric.screen.EditMetricsScreen
+import cn.andrew.digitalhealth.presentation.ui.metric.screen.MetricDetailScreen
+import cn.andrew.digitalhealth.presentation.ui.organ.screen.OrganDetailScreen
+import cn.andrew.digitalhealth.presentation.ui.profile.screen.ProfilePageScreen
 import cn.andrew.digitalhealth.presentation.viewmodel.MemberViewModel
+import cn.andrew.digitalhealth.presentation.viewmodel.MetricViewModel
 import cn.andrew.digitalhealth.presentation.viewmodel.OrganViewModel
 import cn.andrew.digitalhealth.presentation.viewmodel.UploadViewModel
-import cn.andrew.digitalhealth.presentation.viewmodel.MetricViewModel
-import cn.andrew.digitalhealth.presentation.view.auth.LoginPage
-import cn.andrew.digitalhealth.presentation.view.auth.RegisterScreen
-import cn.andrew.digitalhealth.presentation.view.chat.ChatScreen
-import cn.andrew.digitalhealth.presentation.view.common.EditProfileScreen
-import cn.andrew.digitalhealth.presentation.view.common.MainPageScreen
-import cn.andrew.digitalhealth.presentation.view.common.ProfilePageScreen
-import cn.andrew.digitalhealth.presentation.view.metric.EditMetricsScreen
-import cn.andrew.digitalhealth.presentation.view.metric.MetricDetailScreen
-import cn.andrew.digitalhealth.presentation.view.prof.OrganDetailScreen
-import cn.andrew.digitalhealth.presentation.view.rep.AIReportDetailScreen
 
 @Composable
 fun AppNavigation() {
-    // 鍒涘缓鍙湪閲嶇粍鏃惰浣忕殑 NavController 瀹炰緥
     val navController = rememberNavController()
 
-    // 鍒嗗埆鍒涘缓鎴愬憳鍜屼笂浼犵殑鍏变韩 ViewModel 瀹炰緥
     val sharedMemberViewModel: MemberViewModel = hiltViewModel()
     val sharedOrganViewModel: OrganViewModel = hiltViewModel()
     val sharedUploadViewModel: UploadViewModel = hiltViewModel()
@@ -38,9 +36,8 @@ fun AppNavigation() {
 
     NavHost(
         navController = navController,
-        startDestination = "auth/login" // 鎸囧畾璧峰椤甸潰
+        startDestination = "auth/login"
     ) {
-        // 鐧诲綍椤甸潰
         composable("auth/login") {
             LoginPage(
                 onLoginSuccess = {
@@ -52,7 +49,6 @@ fun AppNavigation() {
             )
         }
 
-        // 娉ㄥ唽椤甸潰
         composable("auth/register") {
             RegisterScreen(
                 onRegisterSuccess = {
@@ -64,7 +60,6 @@ fun AppNavigation() {
             )
         }
 
-        // 濉啓淇℃伅椤甸潰
         composable("member/profile") {
             EditProfileScreen(
                 onEditDone = {
@@ -80,7 +75,6 @@ fun AppNavigation() {
             )
         }
 
-        // 鍔熻兘涓婚〉闈?
         composable("page/main") {
             MainPageScreen(
                 navController = navController,
@@ -91,12 +85,10 @@ fun AppNavigation() {
             )
         }
 
-        // 璧勬枡椤甸潰
         composable("page/profile") {
             ProfilePageScreen(navController = navController)
         }
 
-        // 6. 涓婁紶椤甸潰
         composable(
             route = "page/upload?uri={uri}",
             arguments = listOf(navArgument("uri") { nullable = true })
@@ -112,14 +104,13 @@ fun AppNavigation() {
             )
         }
 
-        // 7. AI 瑙ｈ璇︽儏椤?
         composable("explain") {
             val item = sharedUploadViewModel.selectedArchiveItem
 
             if (item != null) {
                 AIReportDetailScreen(
                     item = item,
-                    uploadViewModel = sharedUploadViewModel, // 鍚屾牱浣跨敤鍏变韩鐨?
+                    uploadViewModel = sharedUploadViewModel,
                     onBack = { navController.popBackStack() }
                 )
             } else {
@@ -127,7 +118,6 @@ fun AppNavigation() {
             }
         }
 
-        // 9. 鍣ㄥ畼璇︽儏鎶ュ憡椤?
         composable(
             route = "organ_report/{organName}",
             arguments = listOf(
@@ -151,7 +141,7 @@ fun AppNavigation() {
         composable("edit_metrics") {
             EditMetricsScreen(
                 navController = navController,
-                viewModel = sharedMetricViewModel // 浼犲叆鍚屼竴涓?ViewModel 瀹炰緥
+                viewModel = sharedMetricViewModel
             )
         }
 
@@ -159,12 +149,11 @@ fun AppNavigation() {
             route = "metric_detail/{metricName}",
             arguments = listOf(navArgument("metricName") { type = NavType.StringType })
         ) { backStackEntry ->
-            // 鎻愬彇鍙傛暟骞朵紶缁欒鎯呴〉
-            val metricName = backStackEntry.arguments?.getString("metricName") ?: "鎸囨爣璇︽儏"
+            val metricName = backStackEntry.arguments?.getString("metricName") ?: "指标详情"
 
             MetricDetailScreen(
                 navController = navController,
-                viewModel = sharedMetricViewModel, // 浣犵殑 ViewModel
+                viewModel = sharedMetricViewModel,
                 metricTitle = metricName
             )
         }

@@ -16,7 +16,7 @@ import cn.andrew.digitalhealth.domain.usecase.member.FetchPrimaryMemberUseCase
 import cn.andrew.digitalhealth.presentation.mapper.toUiModel
 import cn.andrew.digitalhealth.presentation.model.CreateMemberResponse
 import cn.andrew.digitalhealth.presentation.model.MemberItem
-import cn.andrew.digitalhealth.presentation.view.component.calculateAge
+import cn.andrew.digitalhealth.presentation.ui.common.component.calculateAge
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject

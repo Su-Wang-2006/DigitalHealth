@@ -37,8 +37,17 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import cn.andrew.digitalhealth.presentation.model.ArchiveFile
+import cn.andrew.digitalhealth.presentation.ui.archive.state.UploadEffect
+import cn.andrew.digitalhealth.presentation.ui.theme.LightBlueBackgroundAlt
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceCardSoft
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceGraySoft
+import cn.andrew.digitalhealth.presentation.ui.theme.TextMuted
+import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimary
+import cn.andrew.digitalhealth.presentation.ui.theme.ThemeBlue
+import cn.andrew.digitalhealth.presentation.ui.theme.ThemeBlueStrong
 import cn.andrew.digitalhealth.presentation.viewmodel.UploadViewModel
 import cn.andrew.digitalhealth.presentation.viewmodel.MemberViewModel
 import java.io.File
@@ -65,6 +74,8 @@ fun UploadArchiveScreen(
     memberViewModel: MemberViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
+    val memberUiState by memberViewModel.uiState.collectAsStateWithLifecycle()
+    val uploadUiState by uploadViewModel.uiState.collectAsStateWithLifecycle()
 
     // 状态管理
     var selectedFiles by remember {
@@ -79,10 +90,25 @@ fun UploadArchiveScreen(
     var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
     var showReportTypeDialog by remember { mutableStateOf(false) }
 
+    LaunchedEffect(uploadViewModel) {
+        uploadViewModel.effect.collect { effect ->
+            if (effect is UploadEffect.NavigateBackAfterQueued) {
+                onBack()
+            }
+        }
+    }
+
+    LaunchedEffect(uploadUiState.errorMessage) {
+        uploadUiState.errorMessage?.let { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            uploadViewModel.clearError()
+        }
+    }
+
     // 提取上传逻辑
     val performUploadAction = { type: ReportType ->
-        val selectedMemberName = memberViewModel.selectedMemberName
-        val selectedMember = memberViewModel.memberList.find { it.name == selectedMemberName }
+        val selectedMemberName = memberUiState.selectedMemberName
+        val selectedMember = memberUiState.memberList.find { it.name == selectedMemberName }
         val mId = selectedMember?.id ?: 0L
 
         if (mId == 0L) {
@@ -94,8 +120,7 @@ fun UploadArchiveScreen(
                 memberName = selectedMemberName,
                 reportType = type.displayName,
                 reportDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()),
-                files = selectedFiles,
-                onFinishRoute = { onBack() }
+                files = selectedFiles
             )
         }
     }
@@ -123,7 +148,7 @@ fun UploadArchiveScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFFE8F3FF), Color(0xFFF8FBFF), Color.White)))
+            .background(Brush.verticalGradient(listOf(LightBlueBackgroundAlt, SurfaceCardSoft, Color.White)))
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // 顶部导航
@@ -136,7 +161,7 @@ fun UploadArchiveScreen(
                 IconButton(onClick = onBack) {
                     Icon(imageVector = Icons.Default.ArrowBackIosNew, contentDescription = null)
                 }
-                Text("上传档案", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("上传档案", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                 Spacer(Modifier.width(48.dp))
             }
 
@@ -146,13 +171,13 @@ fun UploadArchiveScreen(
                     .padding(horizontal = 24.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(imageVector = Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(20.dp), tint = Color(0xFF2D62FF))
+                Icon(imageVector = Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(20.dp), tint = ThemeBlueStrong)
                 Spacer(Modifier.width(12.dp))
-                Text(memberViewModel.selectedMemberName.ifEmpty { "未选择成员" }, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(memberUiState.selectedMemberName.ifEmpty { "未选择成员" }, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                 Spacer(Modifier.weight(1f))
                 Button(
                     onClick = { /* 切换成员逻辑由主页面控制，此处仅保留样式 */ },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6B8CFF)),
+                    colors = ButtonDefaults.buttonColors(containerColor = ThemeBlue),
                     modifier = Modifier.height(32.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
                 ) {
@@ -190,7 +215,7 @@ fun UploadArchiveScreen(
                         if (currentFile.isPdf) Icon(Icons.Default.PictureAsPdf, null, tint = Color.Red, modifier = Modifier.size(100.dp))
                         else AsyncImage(model = currentFile.uri, contentDescription = null, modifier = Modifier.fillMaxSize().padding(12.dp), contentScale = ContentScale.Fit)
                     } else {
-                        Text("点击上方 + 号添加档案", color = Color.LightGray)
+                        Text("点击上方 + 号添加档案", color = TextMuted)
                     }
                 }
             }
@@ -200,7 +225,7 @@ fun UploadArchiveScreen(
                 onClick = { if (selectedFiles.isNotEmpty()) showReportTypeDialog = true else Toast.makeText(context, "请先添加图片", Toast.LENGTH_SHORT).show() },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp).height(52.dp),
                 enabled = selectedFiles.isNotEmpty(),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4A80FF)),
+                colors = ButtonDefaults.buttonColors(containerColor = ThemeBlue),
                 shape = RoundedCornerShape(26.dp)
             ) {
                 Text("提交", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
@@ -254,7 +279,7 @@ fun ReportTypeGridDialog(onDismiss: () -> Unit, onSelect: (ReportType) -> Unit) 
                     .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0xFF86B0FF), Color(0xFFD3E6FF), Color(0xFFF0F7FF))
+                            listOf(ThemeBlue, LightBlueBackgroundAlt, SurfaceCardSoft)
                         )
                     )
                     .clickable(enabled = false) {}
@@ -338,7 +363,7 @@ fun ReportGridItem(type: ReportType, onClick: (ReportType) -> Unit) {
                 Icon(
                     imageVector = Icons.Default.MedicalServices,
                     contentDescription = null,
-                    tint = Color(0xFF6B99FF),
+                    tint = ThemeBlue,
                     modifier = Modifier.size(28.dp)
                 )
             }
@@ -347,7 +372,7 @@ fun ReportGridItem(type: ReportType, onClick: (ReportType) -> Unit) {
         Text(
             text = type.displayName,
             fontSize = 13.sp,
-            color = Color(0xFF333333),
+            color = TextPrimary,
             textAlign = TextAlign.Center
         )
     }
@@ -356,18 +381,18 @@ fun ReportGridItem(type: ReportType, onClick: (ReportType) -> Unit) {
 @Composable
 fun ThumbnailItem(file: ArchiveFile, isSelected: Boolean, onSelect: () -> Unit, onDelete: () -> Unit) {
     Box(modifier = Modifier.size(70.dp)) {
-        Box(modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).border(2.dp, if (isSelected) Color(0xFF4A80FF) else Color.Transparent, RoundedCornerShape(8.dp)).clickable { onSelect() }) {
+        Box(modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).border(2.dp, if (isSelected) ThemeBlue else Color.Transparent, RoundedCornerShape(8.dp)).clickable { onSelect() }) {
             if (file.isPdf) Icon(Icons.Default.PictureAsPdf, null, tint = Color.Red, modifier = Modifier.align(Alignment.Center).size(30.dp))
             else AsyncImage(model = file.uri, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
-        Icon(imageVector = Icons.Default.Cancel, contentDescription = null, tint = Color(0xFFEF5350), modifier = Modifier.size(20.dp).align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp).background(Color.White, CircleShape).clickable { onDelete() })
+        Icon(imageVector = Icons.Default.Cancel, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp).align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp).background(Color.White, CircleShape).clickable { onDelete() })
     }
 }
 
 @Composable
 fun AddButton(count: Int, onClick: () -> Unit) {
-    Column(modifier = Modifier.size(70.dp).border(1.dp, Color(0xFFE0E0E0), RoundedCornerShape(8.dp)).clickable { onClick() }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Icon(Icons.Default.Add, null, tint = Color(0xFF4A80FF), modifier = Modifier.size(28.dp)); Text("$count/15", fontSize = 11.sp, color = Color.Gray)
+    Column(modifier = Modifier.size(70.dp).border(1.dp, SurfaceGraySoft, RoundedCornerShape(8.dp)).clickable { onClick() }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Icon(Icons.Default.Add, null, tint = ThemeBlue, modifier = Modifier.size(28.dp)); Text("$count/15", fontSize = 11.sp, color = TextMuted)
     }
 }
 

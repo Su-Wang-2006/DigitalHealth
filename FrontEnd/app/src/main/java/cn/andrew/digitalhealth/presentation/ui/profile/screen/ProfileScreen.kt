@@ -32,8 +32,20 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import cn.andrew.digitalhealth.presentation.model.MemberItem
 import cn.andrew.digitalhealth.presentation.ui.archive.screen.createImageUri
+import cn.andrew.digitalhealth.presentation.ui.theme.DividerLight
+import cn.andrew.digitalhealth.presentation.ui.theme.FabBlueGradient
+import cn.andrew.digitalhealth.presentation.ui.theme.LightBlueBackground
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceBluePill
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceCardSoft
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceMemberFemale
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceMemberMale
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceMemberOther
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceNeutral
+import cn.andrew.digitalhealth.presentation.ui.theme.TextMuted
+import cn.andrew.digitalhealth.presentation.ui.theme.ThemeBlue
 import cn.andrew.digitalhealth.presentation.viewmodel.MemberViewModel
 import cn.andrew.digitalhealth.core.network.NetworkConfig.BASE_URL
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 // 主题色定义由公共 UI 组件提供
 
@@ -45,15 +57,15 @@ fun ProfilePageScreen(
     var showCameraPopup by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var imageUri by remember { mutableStateOf<Uri?>(null) }
+    val memberUiState by memberViewModel.uiState.collectAsStateWithLifecycle()
 
     // 获取主成员信息
-    val primaryMember = memberViewModel.primaryMember
-    val isLoading = memberViewModel.isLoading
-    val errorMessage = memberViewModel.errorMessage
+    val primaryMember = memberUiState.primaryMember
+    val isLoading = memberUiState.isLoading
+    val errorMessage = memberUiState.errorMessage
 
     LaunchedEffect(Unit) {
-        memberViewModel.fetchPrimaryMember()
-        memberViewModel.fetchMemberList()
+        memberViewModel.refreshAll()
     }
 
     // 拍照 Launcher
@@ -89,13 +101,13 @@ fun ProfilePageScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFFE8F2FF), Color.White)))
+            .background(Brush.verticalGradient(listOf(LightBlueBackground, Color.White)))
     ) {
         // 主内容区域，底部预留 125.dp 给底部栏
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color(0xFFE8F2FF), Color(0xFFF8FAFF))))
+                .background(Brush.verticalGradient(listOf(LightBlueBackground, SurfaceCardSoft)))
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 125.dp)
@@ -187,7 +199,7 @@ fun ProfilePageScreen(
                             modifier = Modifier
                                 .size(32.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFFE8F0FF)),
+                                .background(SurfaceBluePill),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Rounded.Group, null, tint = cn.andrew.digitalhealth.presentation.ui.common.component.ThemeBlue, modifier = Modifier.size(18.dp))
@@ -206,7 +218,7 @@ fun ProfilePageScreen(
                     }
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    val memberList = memberViewModel.memberList
+                    val memberList = memberUiState.memberList
                     val otherMembers = memberList.drop(1)
                     if (otherMembers.isEmpty()) {
                         // 只有主成员时，显示添加入口
@@ -228,7 +240,7 @@ fun ProfilePageScreen(
                                 Text(
                                     text = "点击添加成员",
                                     fontSize = 16.sp,
-                                    color = Color(0xFF999999)
+                                    color = TextMuted
                                 )
                             }
                         }
@@ -237,9 +249,9 @@ fun ProfilePageScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                             otherMembers.forEach { member ->
                                 val bgColor = when (member.gender) {
-                                    "男生" -> Color(0xFFD1E4FF)
-                                    "女生" -> Color(0xFFFFD1D1)
-                                    else -> Color(0xFFE5D1FF)
+                                    "男生" -> SurfaceMemberMale
+                                    "女生" -> SurfaceMemberFemale
+                                    else -> SurfaceMemberOther
                                 }
                                 val displayName = if (member.name.length > 1) "${member.name.first()}*" else member.name
 
@@ -287,7 +299,7 @@ fun ProfilePageScreen(
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     thickness = 0.5.dp,
-                    color = Color(0xFFF5F5F5)
+                    color = SurfaceNeutral
                 )
                 cn.andrew.digitalhealth.presentation.ui.common.component.MenuItemRow(
                     Icons.Rounded.Settings,
@@ -318,7 +330,7 @@ fun ProfilePageScreen(
                 color = Color.White
             ) {
                 Column {
-                    HorizontalDivider(thickness = 0.5.dp, color = Color(0xFFF2F2F2))
+                    HorizontalDivider(thickness = 0.5.dp, color = DividerLight)
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
@@ -360,13 +372,11 @@ fun ProfilePageScreen(
                     .align(Alignment.BottomCenter)
                     .offset(y = (-47).dp)
                     .size(buttonSize)
-                    .background(Color(0xFFF5F5F5), CircleShape)
+                    .background(SurfaceNeutral, CircleShape)
                     .padding(1.5.dp)
                     .clip(CircleShape)
                     .background(
-                        brush = Brush.linearGradient(
-                            colors = listOf(Color(0xFF2D62FF), Color(0xFF4A80FF), Color(0xFF00E5FF))
-                        )
+                        brush = Brush.linearGradient(FabBlueGradient)
                     )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },

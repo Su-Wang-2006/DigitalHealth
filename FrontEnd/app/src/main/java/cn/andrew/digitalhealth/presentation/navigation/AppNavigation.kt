@@ -2,6 +2,7 @@
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -9,9 +10,10 @@ import androidx.navigation.navArgument
 import androidx.navigation.NavType
 import android.net.Uri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import cn.andrew.digitalhealth.core.session.UserSession
 import cn.andrew.digitalhealth.presentation.ui.archive.screen.AIReportDetailScreen
 import cn.andrew.digitalhealth.presentation.ui.archive.screen.UploadArchiveScreen
-import cn.andrew.digitalhealth.presentation.ui.auth.screen.LoginPage
+import cn.andrew.digitalhealth.presentation.ui.auth.screen.LoginScreen
 import cn.andrew.digitalhealth.presentation.ui.auth.screen.RegisterScreen
 import cn.andrew.digitalhealth.presentation.ui.chat.screen.ChatScreen
 import cn.andrew.digitalhealth.presentation.ui.home.screen.MainPageScreen
@@ -33,27 +35,28 @@ fun AppNavigation() {
     val sharedOrganViewModel: OrganViewModel = hiltViewModel()
     val sharedUploadViewModel: UploadViewModel = hiltViewModel()
     val sharedMetricViewModel: MetricViewModel = hiltViewModel()
+    val uploadUiState = sharedUploadViewModel.uiState.collectAsState().value
 
     NavHost(
         navController = navController,
-        startDestination = "auth/login"
+        startDestination = if (UserSession.isLoggedIn()) "page/main" else "login"
     ) {
-        composable("auth/login") {
-            LoginPage(
+        composable("login") {
+            LoginScreen(
                 onLoginSuccess = {
                     navController.navigate("page/main") {
-                        popUpTo("auth/login") { inclusive = true }
+                        popUpTo("login") { inclusive = true }
                     }
                 },
-                onGoToRegister = { navController.navigate("auth/register") }
+                onGoToRegister = { navController.navigate("register") }
             )
         }
 
-        composable("auth/register") {
+        composable("register") {
             RegisterScreen(
                 onRegisterSuccess = {
                     navController.navigate("member/profile") {
-                        popUpTo("auth/login") { inclusive = true }
+                        popUpTo("login") { inclusive = true }
                     }
                 },
                 onBack = { navController.popBackStack() }
@@ -86,7 +89,10 @@ fun AppNavigation() {
         }
 
         composable("page/profile") {
-            ProfilePageScreen(navController = navController)
+            ProfilePageScreen(
+                navController = navController,
+                memberViewModel = sharedMemberViewModel
+            )
         }
 
         composable(
@@ -105,7 +111,7 @@ fun AppNavigation() {
         }
 
         composable("explain") {
-            val item = sharedUploadViewModel.selectedArchiveItem
+            val item = uploadUiState.selectedArchiveItem
 
             if (item != null) {
                 AIReportDetailScreen(

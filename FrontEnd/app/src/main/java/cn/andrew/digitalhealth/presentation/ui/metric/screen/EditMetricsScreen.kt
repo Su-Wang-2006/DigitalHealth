@@ -23,6 +23,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import cn.andrew.digitalhealth.presentation.ui.theme.AccentBlue
+import cn.andrew.digitalhealth.presentation.ui.theme.BorderLight
+import cn.andrew.digitalhealth.presentation.ui.theme.LightBlueBackground
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceBlueSoft
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceGraySoft
+import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimary
+import cn.andrew.digitalhealth.presentation.ui.theme.TextQuaternary
 import cn.andrew.digitalhealth.presentation.viewmodel.MetricViewModel
 
 @Composable
@@ -36,7 +43,7 @@ fun EditMetricsScreen(
     Column(
         modifier = Modifier.fillMaxSize().background(Color.White).statusBarsPadding()
     ) {
-        // 椤堕儴瀵艰埅鏍?
+        // 顶部导航栏
         Row(
             modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -47,46 +54,46 @@ fun EditMetricsScreen(
                     .clickable { navController.popBackStack() },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.ArrowBackIosNew, "杩斿洖", tint = Color.Black, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.ArrowBackIosNew, "返回", tint = Color.Black, modifier = Modifier.size(18.dp))
             }
 
-            Text(text = "缂栬緫鎸囨爣", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+            Text(text = "编辑指标", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.Black)
 
             Surface(
-                color = Color(0xFF3B71FF),
+                color = AccentBlue,
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.clickable {
-                    viewModel.saveEditedMetrics() // 鐐瑰嚮淇濆瓨
-                    navController.popBackStack()  // 杩斿洖棣栭〉
+                    viewModel.saveEditedMetrics() // 点击保存
+                    navController.popBackStack()  // 返回上一页
                 }
             ) {
                 Text(
-                    text = "淇濆瓨", color = Color.White, fontSize = 14.sp,
+                    text = "保存", color = Color.White, fontSize = 14.sp,
                     fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
         }
 
         // 主体双栏布局
-        Row(modifier = Modifier.fillMaxSize().background(Color(0xFFEAF1F8))) {
+        Row(modifier = Modifier.fillMaxSize().background(SurfaceBlueSoft)) {
             // 左侧分类
             LazyColumn(modifier = Modifier.width(100.dp).fillMaxHeight().background(Color.White)) {
                 itemsIndexed(categories) { index, category ->
                     val isSelected = index == selectedIndex
                     Box(
                         modifier = Modifier.fillMaxWidth().height(60.dp)
-                            .background(if (isSelected) Color(0xFFEAF1F8) else Color.White)
+                            .background(if (isSelected) SurfaceBlueSoft else Color.White)
                             .clickable { viewModel.selectCategory(index) },
                         contentAlignment = Alignment.Center
                     ) {
                         if (isSelected) {
                             Box(modifier = Modifier.align(Alignment.CenterStart).width(4.dp).height(24.dp)
-                                .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)).background(Color(0xFF3B71FF)))
+                                .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)).background(AccentBlue))
                         }
                         Text(
                             text = category.name,
                             fontSize = 15.sp,
-                            color = if (isSelected) Color(0xFF1A1C1E) else Color(0xFF5A5C63),
+                            color = if (isSelected) TextPrimary else TextQuaternary,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                         )
                     }
@@ -108,7 +115,7 @@ fun EditMetricsScreen(
                             Surface(
                                 modifier = Modifier.fillMaxWidth()
                                     .clickable { viewModel.toggleMetricSelection(currentCategory.id, metric.id) },
-                                color = Color(0xFFF6F8FA),
+                                color = SurfaceGraySoft,
                                 shape = RoundedCornerShape(12.dp)
                             ) {
                                 Row(
@@ -116,11 +123,11 @@ fun EditMetricsScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(text = metric.name, fontSize = 15.sp, color = Color(0xFF1A1C1E))
+                                    Text(text = metric.name, fontSize = 15.sp, color = TextPrimary)
                                     Icon(
                                         imageVector = if (metric.isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                                         contentDescription = null,
-                                        tint = if (metric.isSelected) Color(0xFF3B71FF) else Color(0xFFC4C8D4),
+                                        tint = if (metric.isSelected) AccentBlue else BorderLight,
                                         modifier = Modifier.size(22.dp)
                                     )
                                 }

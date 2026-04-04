@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,20 +28,19 @@ import androidx.compose.animation.core.*
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Text
 import cn.andrew.digitalhealth.core.network.NetworkConfig.BASE_URL
+import cn.andrew.digitalhealth.presentation.ui.theme.BorderLight
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceBlueTint
+import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimaryAlt
+import cn.andrew.digitalhealth.presentation.ui.theme.TextQuaternary
+import cn.andrew.digitalhealth.presentation.ui.theme.TextSecondary
+import cn.andrew.digitalhealth.presentation.ui.theme.ThemeBlue as ThemeBlueToken
+import cn.andrew.digitalhealth.presentation.ui.theme.ThemeBlueStrong
 import java.util.Calendar
 
-// ==========================================
-// 1. 全局样式颜色定义
-// ==========================================
-val ThemeBlue = Color(0xFF4A80FF)
-val ThemeBlueGradient = listOf(Color(0xFF6E9BFF), Color(0xFF4A80FF))
-val MembershipGradient = listOf(Color(0xFF6B95FF), Color(0xFF88A9FF))
-val TabActiveBg = listOf(Color(0xFFFFFFFF), Color(0xFFF8FAFF))
-val TabBarBg = Color(0xFFEDF2F9)
-val TextMain = Color(0xFF1D2129)
-val TextSub = Color(0xFF86909C)
-val PremiumBlueGradient = listOf(Color(0xFF2D62FF), Color(0xFF00C2FF))
-val GlowColor = Color(0xFF4A80FF).copy(alpha = 0.4f)
+val ThemeBlue = ThemeBlueToken
+val TextMain = TextPrimaryAlt
+val TextSub = TextSecondary
+val GlowColor = ThemeBlueToken.copy(alpha = 0.4f)
 
 // ==========================================
 // 2. 公共 UI 组件
@@ -51,7 +50,7 @@ val GlowColor = Color(0xFF4A80FF).copy(alpha = 0.4f)
 fun BottomNavItem(title: String, icon: ImageVector, isSelected: Boolean, onClick: () -> Unit) {
     val animatedOffset by animateDpAsState(if (isSelected) (-4).dp else 0.dp)
     val scale by animateFloatAsState(if (isSelected) 1.12f else 1.0f)
-    val color by animateColorAsState(if (isSelected) ThemeBlue else TextSub)
+    val color by animateColorAsState(if (isSelected) ThemeBlueToken else TextSub)
 
     val interactionSource = remember { MutableInteractionSource() }
 
@@ -89,7 +88,7 @@ fun BottomNavItem(title: String, icon: ImageVector, isSelected: Boolean, onClick
                 .width(if (isSelected) 10.dp else 0.dp)
                 .height(2.5.dp)
                 .clip(CircleShape)
-                .background(ThemeBlue)
+                .background(ThemeBlueToken)
                 .animateContentSize()
         )
     }
@@ -105,14 +104,14 @@ fun UserAvatarItem(
     // 颜色与动效配置
     // 容器背景：选中时深蓝，未选中时白色
     val containerBgColor by animateColorAsState(
-        targetValue = if (isSelected) Color(0xFF2D62FF) else Color.White,
+        targetValue = if (isSelected) ThemeBlueStrong else Color.White,
         animationSpec = spring(stiffness = Spring.StiffnessLow),
         label = "bg"
     )
 
     // 文字颜色：选中时白色，未选中时深灰色
     val contentColor by animateColorAsState(
-        targetValue = if (isSelected) Color.White else Color(0xFF4A5568),
+        targetValue = if (isSelected) Color.White else TextQuaternary,
         label = "text"
     )
 
@@ -140,7 +139,7 @@ fun UserAvatarItem(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFF0F5FF)), // 固定浅蓝底色
+                    .background(SurfaceBlueTint), // 固定浅蓝底色
                 contentAlignment = Alignment.Center
             ) {
                 if (!avatarUrl.isNullOrEmpty()) {
@@ -155,7 +154,7 @@ fun UserAvatarItem(
                         imageVector = Icons.Rounded.Person,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
-                        tint = Color(0xFF2D62FF) // 固定蓝色图标
+                        tint = ThemeBlueStrong // 固定蓝色图标
                     )
                 }
             }
@@ -182,10 +181,10 @@ fun MenuCard(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 fun MenuItemRow(icon: ImageVector, title: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth().clickable { }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = ThemeBlue, modifier = Modifier.size(24.dp))
+        Icon(icon, null, tint = ThemeBlueToken, modifier = Modifier.size(24.dp))
         Text("  $title", modifier = Modifier.weight(1f), fontSize = 16.sp)
         if (value.isNotEmpty()) Text(value, fontSize = 14.sp, color = TextSub)
-        Icon(Icons.Default.KeyboardArrowRight, null, tint = Color(0xFFD0D0D0))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = BorderLight)
     }
 }
 

@@ -11,10 +11,10 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen() // 鍚姩鐣岄潰
+        installSplashScreen() // 启动界面
 
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge() // 娌夋蹈寮忕郴缁熸爮
+        enableEdgeToEdge() // 沉浸式状态栏
 
         setContent {
             AppNavigation()

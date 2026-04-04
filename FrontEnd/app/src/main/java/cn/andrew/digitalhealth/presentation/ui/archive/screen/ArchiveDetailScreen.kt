@@ -33,17 +33,22 @@ import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import cn.andrew.digitalhealth.core.network.NetworkConfig.BASE_URL
 import cn.andrew.digitalhealth.presentation.model.ArchiveItem
+import cn.andrew.digitalhealth.presentation.ui.theme.ArchiveDetailGradient
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceGray
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceCard
+import cn.andrew.digitalhealth.presentation.ui.theme.TextMuted
+import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimary
+import cn.andrew.digitalhealth.presentation.ui.theme.ThemeBlue
+import cn.andrew.digitalhealth.presentation.ui.theme.DividerLight
 import cn.andrew.digitalhealth.presentation.viewmodel.UploadViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.json.JSONArray
 import org.json.JSONObject
 
-// --- 棰滆壊瀹氫箟 ---
-private val BgGradientStart = Color(0xFFE8F4FD)
-private val BgGradientEnd = Color(0xFFFFFFFF)
-private val MainBlue = Color(0xFF4A80FF)
-private val UnselectedTabBg = Color(0xFFF2F5F9)
-private val SubTextColor = Color(0xFF999999)
-private val TitleTextColor = Color(0xFF333333)
+private val MainBlue = ThemeBlue
+private val UnselectedTabBg = SurfaceGray
+private val SubTextColor = TextMuted
+private val TitleTextColor = TextPrimary
 
 // --- 斜切形状定义 ---
 private const val SLANT_WIDTH_PX = 60f
@@ -70,10 +75,10 @@ fun AIReportDetailScreen(
     uploadViewModel: UploadViewModel,
     onBack: () -> Unit
 ) {
+    val uploadUiState by uploadViewModel.uiState.collectAsStateWithLifecycle()
+
     LaunchedEffect(item.id) {
-        if (uploadViewModel.selectedArchiveItem?.id != item.id) {
-            uploadViewModel.fetchReportDetail(item.id)
-        }
+        uploadViewModel.fetchReportDetail(item.id)
     }
 
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -95,7 +100,7 @@ fun AIReportDetailScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(brush = Brush.verticalGradient(colors = listOf(BgGradientStart, BgGradientEnd)))
+                .background(brush = Brush.verticalGradient(colors = ArchiveDetailGradient))
         ) {
             Box(
                 modifier = Modifier
@@ -136,12 +141,12 @@ fun AIReportDetailScreen(
 
                         when (selectedTab) {
                             0 -> BasicInfoContent(
-                                structuredData = uploadViewModel.structuredDataFormatted,
-                                isLoading = uploadViewModel.isAnalyzing
+                                structuredData = uploadUiState.structuredDataFormatted,
+                                isLoading = uploadUiState.isAnalyzing
                             )
                             1 -> AIInterpretationContent(
-                                aiSummary = uploadViewModel.aiResult,
-                                isLoading = uploadViewModel.isAnalyzing
+                                aiSummary = uploadUiState.aiResult,
+                                isLoading = uploadUiState.isAnalyzing
                             )
                         }
                     }
@@ -151,7 +156,7 @@ fun AIReportDetailScreen(
             }
         }
 
-        // --- 鍏ㄥ睆鍥剧墖棰勮灞?---
+        // --- 全屏图片预览层 ---
         if (showGallery) {
             FullScreenImageGallery(
                 imageUrls = imageList,
@@ -191,7 +196,7 @@ fun ReportHeaderCard(item: ArchiveItem, onImageClick: () -> Unit) {
                     modifier = Modifier
                         .size(80.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFFF5F5F5))
+                        .background(SurfaceCard)
                         .clickable { onImageClick() },
                     contentScale = ContentScale.Crop
                 )
@@ -208,7 +213,7 @@ fun ReportHeaderCard(item: ArchiveItem, onImageClick: () -> Unit) {
     }
 }
 
-// ==================== 鍏ㄥ睆鍥剧墖鏌ョ湅缁勪欢 ====================
+// ==================== 全屏图片预览组件 ====================
 
 @Composable
 fun FullScreenImageGallery(
@@ -303,7 +308,7 @@ fun ZoomableImage(url: String) {
     }
 }
 
-// ==================== 閫夐」鍗＄粍浠?====================
+// ==================== 斜切标签组件 ====================
 
 @Composable
 fun PerfectSlantTabs(selectedTab: Int, onTabSelected: (Int) -> Unit) {
@@ -371,7 +376,7 @@ fun TabLabel(text: String, isSelected: Boolean) {
     )
 }
 
-// ==================== 鍩虹淇℃伅鍐呭 ====================
+// ==================== 基本信息内容 ====================
 
 @Composable
 fun BasicInfoContent(
@@ -494,7 +499,7 @@ private fun parseAiSummaryToHierarchicalSections(jsonString: String): List<Hiera
     return result
 }
 
-// ==================== 閫氱敤 UI 缁勪欢 ====================
+// ==================== 通用 UI 组件 ====================
 
 data class HierarchicalSection(
     val title: String,
@@ -523,7 +528,7 @@ fun HierarchicalSection(section: HierarchicalSection, isBasicInfo: Boolean) {
         section.children.forEach { child -> HierarchicalSection(child, isBasicInfo) }
 
         if (section.level == 0 && section.children.isNotEmpty()) {
-            HorizontalDivider(thickness = 0.5.dp, color = Color(0xFFF0F0F0), modifier = Modifier.padding(vertical = 8.dp))
+            HorizontalDivider(thickness = 0.5.dp, color = DividerLight, modifier = Modifier.padding(vertical = 8.dp))
         }
     }
 }
@@ -547,7 +552,7 @@ fun InfoEntry(label: String, value: String) {
             Text(text = label, fontSize = 15.sp, color = SubTextColor, modifier = Modifier.weight(1f))
             Text(text = value, fontSize = 15.sp, color = TitleTextColor)
         }
-        HorizontalDivider(thickness = 0.5.dp, color = Color(0xFFF0F0F0))
+        HorizontalDivider(thickness = 0.5.dp, color = DividerLight)
     }
 }
 

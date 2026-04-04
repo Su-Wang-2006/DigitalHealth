@@ -1,14 +1,15 @@
 package cn.andrew.digitalhealth.presentation.viewmodel
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cn.andrew.digitalhealth.domain.entity.OrganPortrait
 import cn.andrew.digitalhealth.domain.usecase.organ.FetchHealthPortraitUseCase
 import cn.andrew.digitalhealth.domain.usecase.organ.GetCachedHealthPortraitUseCase
+import cn.andrew.digitalhealth.presentation.ui.organ.state.OrganUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -18,38 +19,36 @@ class OrganViewModel @Inject constructor(
     private val getCachedHealthPortraitUseCase: GetCachedHealthPortraitUseCase
 ) : ViewModel() {
 
-    var portraitData by mutableStateOf<OrganPortrait?>(null)
-        private set
-
-    var isLoading by mutableStateOf(false)
-        private set
-
-    var errorMessage by mutableStateOf<String?>(null)
-        private set
+    private val _uiState = MutableStateFlow(OrganUiState())
+    val uiState: StateFlow<OrganUiState> = _uiState.asStateFlow()
 
     fun fetchHealthPortrait(memberId: Long) {
         viewModelScope.launch {
             val cachedPortrait = runCatching { getCachedHealthPortraitUseCase(memberId) }.getOrNull()
             if (cachedPortrait != null) {
-                portraitData = cachedPortrait
+                _uiState.update { it.copy(portraitData = cachedPortrait) }
             }
 
             try {
-                isLoading = true
-                errorMessage = null
-                portraitData = fetchHealthPortraitUseCase(memberId)
+                _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+                val portraitData = fetchHealthPortraitUseCase(memberId)
+                _uiState.update { it.copy(isLoading = false, portraitData = portraitData) }
             } catch (e: Exception) {
-                if (portraitData == null) {
-                    errorMessage = e.message
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = if (it.portraitData == null) e.message else null
+                    )
                 }
-            } finally {
-                isLoading = false
             }
         }
     }
 
+    fun clearError() {
+        _uiState.update { it.copy(errorMessage = null) }
+    }
+
     fun clearData() {
-        portraitData = null
-        errorMessage = null
+        _uiState.update { OrganUiState() }
     }
 }

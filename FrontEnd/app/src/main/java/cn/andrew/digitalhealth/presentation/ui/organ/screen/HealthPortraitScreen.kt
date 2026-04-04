@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -52,15 +53,20 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import cn.andrew.digitalhealth.R
 import cn.andrew.digitalhealth.domain.entity.OrganFinding
+import cn.andrew.digitalhealth.presentation.ui.theme.GrayIndicator as ColorGray
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceBlueTint
+import cn.andrew.digitalhealth.presentation.ui.theme.SuccessGreen as ColorGreen
+import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimary
+import cn.andrew.digitalhealth.presentation.ui.theme.TextSecondaryDark
+import cn.andrew.digitalhealth.presentation.ui.theme.ThemeBlue
+import cn.andrew.digitalhealth.presentation.ui.theme.WarningOrange as ColorOrange
 import cn.andrew.digitalhealth.presentation.viewmodel.MemberViewModel
 import cn.andrew.digitalhealth.presentation.viewmodel.OrganViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 
-private val ColorGreen = Color(0xFF39C08D)
-private val ColorOrange = Color(0xFFFF9C40)
-private val ColorGray = Color(0xFFB1B4BC)
 private val BgCard = Color.White
-private val TextMain = Color(0xFF1A1C1E)
+private val TextMain = TextPrimary
 
 @Composable
 fun HealthPortraitContent(
@@ -68,9 +74,11 @@ fun HealthPortraitContent(
     organViewModel: OrganViewModel,
     navController: NavController
 ) {
-    val selectedMemberName = memberViewModel.selectedMemberName
+    val memberUiState by memberViewModel.uiState.collectAsStateWithLifecycle()
+    val organUiState by organViewModel.uiState.collectAsStateWithLifecycle()
+    val selectedMemberName = memberUiState.selectedMemberName
     LaunchedEffect(selectedMemberName) {
-        val selectedMember = memberViewModel.memberList.find { it.name == selectedMemberName }
+        val selectedMember = memberUiState.memberList.find { it.name == selectedMemberName }
         selectedMember?.id?.let { memberId ->
             Log.d("PortraitUI", "切换成员: $selectedMemberName, ID: $memberId")
             organViewModel.fetchHealthPortrait(memberId)
@@ -85,7 +93,7 @@ fun HealthPortraitContent(
     val coroutineScope = rememberCoroutineScope()
     var tabAreaOffsetY by remember { mutableFloatStateOf(0f) }
 
-    val portraitData = organViewModel.portraitData
+    val portraitData = organUiState.portraitData
     val currentTabName = subTabs[selectedSubTab]
     val currentCategory = portraitData?.categories?.find { it.typeName == currentTabName }
     val findingsForUI = currentCategory?.findings.orEmpty()
@@ -185,7 +193,7 @@ fun HealthPortraitContent(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 330.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (organViewModel.isLoading) {
+                if (organUiState.isLoading) {
                     Box(
                         modifier = Modifier.fillMaxWidth().height(150.dp),
                         contentAlignment = Alignment.Center
@@ -249,7 +257,7 @@ fun HealthCard(finding: OrganFinding, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFFF4F7FF), RoundedCornerShape(12.dp))
+            .background(SurfaceBlueTint, RoundedCornerShape(12.dp))
             .clickable { onClick() }
             .padding(16.dp)
     ) {
@@ -258,7 +266,7 @@ fun HealthCard(finding: OrganFinding, onClick: () -> Unit) {
         Text(
             text = finding.summaryText,
             fontSize = 13.sp,
-            color = Color(0xFF757575),
+            color = TextSecondaryDark,
             lineHeight = 18.sp,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis
@@ -344,8 +352,9 @@ fun DotIndicator(color: Color) {
 
 @DrawableRes
 fun findFigureImage(memberViewModel: MemberViewModel): Int {
-    val age = memberViewModel.selectedMemberAge
-    val gender = memberViewModel.selectedMemberGender
+    val uiState = memberViewModel.uiState.value
+    val age = uiState.selectedMemberAge
+    val gender = uiState.selectedMemberGender
 
     return when {
         age == null -> if (gender == "男生") R.drawable.figure_man else R.drawable.figure_woman
@@ -360,4 +369,3 @@ fun findFigureImage(memberViewModel: MemberViewModel): Int {
         else -> R.drawable.figure_man
     }
 }
-

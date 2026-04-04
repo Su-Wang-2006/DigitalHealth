@@ -39,8 +39,19 @@ import cn.andrew.digitalhealth.presentation.viewmodel.OrganViewModel
 import cn.andrew.digitalhealth.presentation.model.ArchiveItem
 import cn.andrew.digitalhealth.presentation.model.UploadTask
 import cn.andrew.digitalhealth.presentation.ui.archive.screen.createImageUri
+import cn.andrew.digitalhealth.presentation.ui.theme.DividerLight
+import cn.andrew.digitalhealth.presentation.ui.theme.ErrorRedStrong
+import cn.andrew.digitalhealth.presentation.ui.theme.FabBlueGradient
+import cn.andrew.digitalhealth.presentation.ui.theme.LightBlueBackground
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceErrorSoft
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceInfoSoft
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceNeutral
+import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimary
+import cn.andrew.digitalhealth.presentation.ui.theme.ThemeBlue
+import cn.andrew.digitalhealth.presentation.ui.theme.ThemeBlueStrong
 import cn.andrew.digitalhealth.presentation.viewmodel.UploadViewModel
 import androidx.compose.foundation.lazy.items
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun MainPageScreen(
@@ -55,19 +66,19 @@ fun MainPageScreen(
     val context = LocalContext.current
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var selectedMemberId by remember { mutableStateOf<Long?>(null) }
-
-    val memberList = memberViewModel.memberList
+    val memberUiState by memberViewModel.uiState.collectAsStateWithLifecycle()
+    val memberList = memberUiState.memberList
 
     LaunchedEffect(Unit) {
-        memberViewModel.fetchMemberList()
+        memberViewModel.refreshAll()
     }
 
-    LaunchedEffect(memberViewModel.primaryMember, memberViewModel.memberList) {
+    LaunchedEffect(memberUiState.primaryMember, memberUiState.memberList) {
         if (selectedMemberId == null) {
-            val defaultMember = memberViewModel.primaryMember ?: memberViewModel.memberList.firstOrNull()
+            val defaultMember = memberUiState.primaryMember ?: memberUiState.memberList.firstOrNull()
             defaultMember?.let {
                 selectedMemberId = it.id
-                memberViewModel.selectMember(it.name, it.gender, it.birthday)
+                memberViewModel.selectMember(it)
             }
         }
     }
@@ -92,7 +103,7 @@ fun MainPageScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFFE8F2FF), Color.White)))
+            .background(Brush.verticalGradient(listOf(LightBlueBackground, Color.White)))
     ) {
         Column(
             modifier = Modifier
@@ -102,7 +113,7 @@ fun MainPageScreen(
             Spacer(modifier = Modifier.height(48.dp))
 
             // 1. 用户切换栏
-            val maskColor = Color(0xFFE8F2FF)
+            val maskColor = LightBlueBackground
             Row(
                 modifier = Modifier.fillMaxWidth().height(56.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -120,18 +131,14 @@ fun MainPageScreen(
                                 avatarUrl = member.avatarUrl,
                                 onClick = {
                                     selectedMemberId = member.id
-                                    memberViewModel.selectMember(
-                                        member.name,
-                                        member.gender,
-                                        member.birthday
-                                    )
+                                    memberViewModel.selectMember(member)
                                 }
                             )
                         }
                     }
                     Box(
                         modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(28.dp)
-                            .background(brush = Brush.horizontalGradient(colors = listOf(Color.Transparent, maskColor), startX = 0f, endX = 60f))
+                    .background(brush = Brush.horizontalGradient(colors = listOf(Color.Transparent, maskColor), startX = 0f, endX = 60f))
                     )
                 }
                 Box(
@@ -150,7 +157,7 @@ fun MainPageScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 3. 鍐呭鍛堢幇鍖?
+            // 3. 内容展示区
             MainPageTabContent(
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = 125.dp),
                 selectedTab = selectedTab,
@@ -171,7 +178,7 @@ fun MainPageScreen(
         ) {
             Surface(modifier = Modifier.fillMaxWidth().height(95.dp), shape = RectangleShape, color = Color.White) {
                 Column {
-                    HorizontalDivider(thickness = 0.5.dp, color = Color(0xFFF2F2F2))
+                    HorizontalDivider(thickness = 0.5.dp, color = DividerLight)
                     Row(
                         modifier = Modifier.fillMaxSize().navigationBarsPadding().padding(top = 20.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -197,8 +204,8 @@ fun MainPageScreen(
             }
             Box(
                 modifier = Modifier.align(Alignment.BottomCenter).offset(y = (-47).dp).size(64.dp)
-                    .background(Color(0xFFF5F5F5), CircleShape).padding(1.5.dp).clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFF2D62FF), Color(0xFF4A80FF), Color(0xFF00E5FF))))
+                    .background(SurfaceNeutral, CircleShape).padding(1.5.dp).clip(CircleShape)
+                    .background(Brush.linearGradient(FabBlueGradient))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                         showCameraPopup = true
                     },
@@ -244,7 +251,7 @@ private fun MainPageTabContent(
                 memberViewModel = memberViewModel,
                 uploadViewModel = uploadViewModel,
                 onNavigateToDetail = { item: ArchiveItem ->
-                    uploadViewModel.selectedArchiveItem = item
+                    uploadViewModel.selectArchiveItem(item)
                     navController.navigate("explain")
                 }
             )
@@ -290,7 +297,7 @@ fun GlobalUploadProgressCard(task: UploadTask, onDismiss: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .shadow(8.dp, RoundedCornerShape(12.dp)),
-        color = if (task.isError) Color(0xFFFFFBFA) else Color(0xFFF0F7FF),
+        color = if (task.isError) SurfaceErrorSoft else SurfaceInfoSoft,
         shape = RoundedCornerShape(12.dp)
     ) {
         Row(
@@ -302,10 +309,10 @@ fun GlobalUploadProgressCard(task: UploadTask, onDismiss: () -> Unit) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(18.dp),
                     strokeWidth = 2.dp,
-                    color = Color(0xFF2D62FF)
+                    color = ThemeBlueStrong
                 )
             } else if (task.isError) {
-                Icon(Icons.Default.Error, contentDescription = null, tint = Color(0xFFE53935), modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.Error, contentDescription = null, tint = ErrorRedStrong, modifier = Modifier.size(20.dp))
             }
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -315,7 +322,7 @@ fun GlobalUploadProgressCard(task: UploadTask, onDismiss: () -> Unit) {
                     text = if (task.isError) "上传失败：${task.memberName}" else "正在上传 ${task.memberName} 的医疗档案",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (task.isError) Color(0xFFE53935) else Color(0xFF2D62FF)
+                    color = if (task.isError) ErrorRedStrong else ThemeBlueStrong
                 )
                 if (task.isError) {
                     Text(text = task.errorMsg ?: "请检查网络后重试", fontSize = 11.sp, color = Color.Gray)
@@ -334,8 +341,8 @@ fun GlobalUploadProgressCard(task: UploadTask, onDismiss: () -> Unit) {
 @Composable
 fun PremiumFolderTabs(selectedIndex: Int, onTabSelected: (Int) -> Unit) {
     val tabs = listOf("健康画像", "健康档案", "健康指标", "实时问答")
-    val colorActive = Color(0xFF1A1C1E)
-    val colorInactive = Color(0xFF1A1C1E).copy(alpha = 0.4f)
+    val colorActive = TextPrimary
+    val colorInactive = TextPrimary.copy(alpha = 0.4f)
 
     Row(modifier = Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
         tabs.forEachIndexed { index, title ->

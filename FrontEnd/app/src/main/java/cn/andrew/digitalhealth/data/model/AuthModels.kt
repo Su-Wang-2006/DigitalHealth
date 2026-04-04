@@ -1,6 +1,6 @@
 ﻿package cn.andrew.digitalhealth.data.model
 
-// --- 鐧诲綍鐩稿叧 ---
+// --- 登录相关 ---
 data class LoginRequest(
     val phone: String,
     val password: String
@@ -12,7 +12,7 @@ data class LoginResponse(
     val token: String?
 )
 
-// --- 娉ㄥ唽鐩稿叧 ---
+// --- 注册相关 ---
 data class RegisterRequest(
     val phone: String,
     val password: String

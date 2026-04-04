@@ -8,6 +8,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,6 +28,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import cn.andrew.digitalhealth.presentation.model.MetricItemDto
+import cn.andrew.digitalhealth.presentation.ui.theme.AccentBlue
+import cn.andrew.digitalhealth.presentation.ui.theme.BrandBlueSoft
+import cn.andrew.digitalhealth.presentation.ui.theme.DividerLight
+import cn.andrew.digitalhealth.presentation.ui.theme.ErrorRed
+import cn.andrew.digitalhealth.presentation.ui.theme.MetricDetailGradient
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceCard
+import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimary
+import cn.andrew.digitalhealth.presentation.ui.theme.TextSoft
 import cn.andrew.digitalhealth.presentation.viewmodel.MetricViewModel
 import android.graphics.Paint
 
@@ -42,13 +52,13 @@ fun MetricDetailScreen(
     metricTitle: String
 ) {
     // 颜色定义
-    val primaryBlue = Color(0xFF3B71FF)
-    val secondaryPurple = Color(0xFF7C5CFF)
-    val textPrimary = Color(0xFF1A1C1E)
+    val primaryBlue = AccentBlue
+    val secondaryPurple = BrandBlueSoft
+    val textPrimary = TextPrimary
 
     // 渐变背景
     val backgroundBrush = Brush.verticalGradient(
-        colors = listOf(Color(0xFFE0F7EB), Color(0xFFF3F7FA), Color(0xFFF3F7FA)),
+        colors = MetricDetailGradient,
         startY = 0f, endY = 1000f
     )
 
@@ -122,7 +132,7 @@ fun MetricDetailScreen(
                                 modifier = Modifier.height(0.dp)
                             ) {
                                 Box(modifier = Modifier.size(28.dp).background(primaryBlue, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Rounded.List, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.AutoMirrored.Rounded.List, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("指标记录", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = textPrimary)
@@ -152,8 +162,8 @@ fun DynamicTrendChartCard(title: String, lines: List<ChartLineData>, xLabels: Li
     Surface(shape = RoundedCornerShape(16.dp), color = Color.White, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.size(28.dp).background(lines.firstOrNull()?.color ?: Color(0xFF3B71FF), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.ShowChart, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                Box(modifier = Modifier.size(28.dp).background(lines.firstOrNull()?.color ?: AccentBlue, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.AutoMirrored.Rounded.ShowChart, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("${title}趋势图", fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -180,7 +190,7 @@ fun DynamicTrendChartCard(title: String, lines: List<ChartLineData>, xLabels: Li
                         Text(
                             text = String.format("%.0f", v),
                             fontSize = 10.sp,
-                            color = Color(0xFF8A92A3)
+                            color = TextSoft
                         )
                     }
                 }
@@ -199,7 +209,7 @@ fun DynamicTrendChartCard(title: String, lines: List<ChartLineData>, xLabels: Li
 
                     for (i in 0..gridLines) {
                         val y = height - (i * (height / gridLines.toFloat()))
-                        drawLine(color = Color(0xFFEEEEEE), start = Offset(0f, y), end = Offset(width, y), strokeWidth = 2f)
+                        drawLine(color = DividerLight, start = Offset(0f, y), end = Offset(width, y), strokeWidth = 2f)
                     }
 
                     lines.forEach { line ->
@@ -245,7 +255,7 @@ fun DynamicTrendChartCard(title: String, lines: List<ChartLineData>, xLabels: Li
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
                         Box(modifier = Modifier.size(8.dp).background(line.color, CircleShape))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(line.name, fontSize = 12.sp, color = Color(0xFF8A92A3))
+                        Text(line.name, fontSize = 12.sp, color = TextSoft)
                     }
                 }
             }
@@ -268,13 +278,13 @@ fun DynamicStatusCard(title: String, statusItems: List<StatusItemData>, themeCol
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 statusItems.forEach { item ->
-                    Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFF8FAFC), modifier = Modifier.weight(1f)) {
+                    Surface(shape = RoundedCornerShape(12.dp), color = SurfaceCard, modifier = Modifier.weight(1f)) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Row(verticalAlignment = Alignment.Bottom) {
-                                Text(item.name, fontSize = 14.sp, color = Color(0xFF1A1C1E))
-                                Text(item.unit, fontSize = 10.sp, color = Color(0xFF8A92A3), modifier = Modifier.padding(start = 2.dp, bottom = 2.dp))
+                                Text(item.name, fontSize = 14.sp, color = TextPrimary)
+                                Text(item.unit, fontSize = 10.sp, color = TextSoft, modifier = Modifier.padding(start = 2.dp, bottom = 2.dp))
                             }
-                            Text(item.value, fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1A1C1E))
+                            Text(item.value, fontSize = 32.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                         }
                     }
                 }
@@ -302,10 +312,10 @@ fun DynamicRecordsSection(
                         .background(themeColor, RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.List, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Icon(Icons.AutoMirrored.Rounded.List, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                 }
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1A1C1E))
+                Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -321,30 +331,30 @@ fun DynamicRecordsSection(
 
 @Composable
 fun DynamicRecordCard(record: RecordItemData) {
-    val abnormalColor = Color(0xFFFF4D4F)
-    val normalColor = Color(0xFF1A1C1E)
+    val abnormalColor = ErrorRed
+    val normalColor = TextPrimary
 
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color(0xFFF8FAFC),
+        color = SurfaceCard,
         tonalElevation = 1.dp,
         shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(record.date, fontSize = 14.sp, color = Color(0xFF8A92A3))
+            Text(record.date, fontSize = 14.sp, color = TextSoft)
             Spacer(modifier = Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 record.values.forEach { (name, value) ->
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text("$name: ", fontSize = 16.sp, color = Color(0xFF1A1C1E))
+                        Text("$name: ", fontSize = 16.sp, color = TextPrimary)
                         Text(value, fontSize = 18.sp, color = if (record.isAbnormal) abnormalColor else normalColor, fontWeight = if (record.isAbnormal) FontWeight.Bold else FontWeight.Medium)
                     }
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("数据来源: ${record.source}", fontSize = 12.sp, color = Color(0xFF8A92A3))
+                Text("数据来源: ${record.source}", fontSize = 12.sp, color = TextSoft)
             }
         }
     }
@@ -359,8 +369,8 @@ fun TimeFilterTabs() {
             Row(modifier = Modifier.padding(4.dp)) {
                 tabs.forEachIndexed { index, title ->
                     val isSelected = index == selectedIndex
-                    Box(modifier = Modifier.clip(CircleShape).background(if (isSelected) Color(0xFF3B71FF) else Color.Transparent).clickable { selectedIndex = index }.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        Text(title, color = if (isSelected) Color.White else Color(0xFF8A92A3), fontSize = 14.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+                    Box(modifier = Modifier.clip(CircleShape).background(if (isSelected) AccentBlue else Color.Transparent).clickable { selectedIndex = index }.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Text(title, color = if (isSelected) Color.White else TextSoft, fontSize = 14.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
                     }
                 }
             }

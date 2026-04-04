@@ -66,7 +66,7 @@ class AudioRecorder(private val context: Context) {
         try {
             outputStream = FileOutputStream(outputFile)
 
-            // 鍐欏叆鍗犱綅 WAV 澶达紙44瀛楄妭锛屽悗闈㈡洿鏂版暟鎹ぇ灏忥級
+            // 先写入占位 WAV 头（44 字节），结束后再回填真实长度
             writeWavHeader(outputStream, 0)
 
             while (isRecording) {
@@ -78,7 +78,7 @@ class AudioRecorder(private val context: Context) {
 
             outputStream.close()
 
-            // 鏇存柊 WAV 澶翠腑鐨勬暟鎹ぇ灏?
+            // 更新 WAV 头里的数据长度
             val totalAudioLen = outputFile!!.length() - 44
             updateWavHeader(outputFile!!, totalAudioLen)
 
@@ -153,17 +153,17 @@ class AudioRecorder(private val context: Context) {
         out.write(header)
     }
 
-    // 鏇存柊 WAV 澶翠腑鐨勫ぇ灏忓瓧娈?
+    // 更新 WAV 文件头中的大小字段
     private fun updateWavHeader(file: File, totalAudioLen: Long) {
         val totalDataLen = totalAudioLen + 36
 
         try {
             RandomAccessFile(file, "rw").use { raf ->
-                // 鏇存柊 RIFF chunk 澶у皬锛堜綅缃?锛?
+                // 更新 RIFF chunk 大小（偏移 4）
                 raf.seek(4)
                 raf.write(intToByteArray(totalDataLen.toInt()))
 
-                // 鏇存柊 data chunk 澶у皬锛堜綅缃?0锛?
+                // 更新 data chunk 大小（偏移 40）
                 raf.seek(40)
                 raf.write(intToByteArray(totalAudioLen.toInt()))
             }

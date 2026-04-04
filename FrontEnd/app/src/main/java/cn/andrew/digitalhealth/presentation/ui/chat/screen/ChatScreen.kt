@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Folder
@@ -52,6 +53,20 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import cn.andrew.digitalhealth.presentation.ui.theme.BrandBlue as primaryBlue
+import cn.andrew.digitalhealth.presentation.ui.theme.BrandBlueSoft as skyBlue
+import cn.andrew.digitalhealth.presentation.ui.theme.PageBlueGradient
+import cn.andrew.digitalhealth.presentation.ui.theme.PureBrandBlue as pureSkyBlue
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceCard
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceGraySoft
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceInfoSoft
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceGray as surfaceGray
+import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimary
+import cn.andrew.digitalhealth.presentation.ui.theme.TextQuaternary
+import cn.andrew.digitalhealth.presentation.ui.theme.TextSecondary
+import cn.andrew.digitalhealth.presentation.ui.theme.TextSoft
+import cn.andrew.digitalhealth.presentation.ui.theme.WarningAmber
+import cn.andrew.digitalhealth.presentation.ui.theme.VoiceRed as voiceRed
 import cn.andrew.digitalhealth.presentation.viewmodel.ChatMessage
 import cn.andrew.digitalhealth.presentation.viewmodel.ChatViewModel
 import cn.andrew.digitalhealth.presentation.ui.chat.component.AudioRecorder
@@ -65,17 +80,8 @@ import java.time.format.DateTimeFormatter
 import kotlin.random.Random
 
 // =======================
-//   主题颜色与样式常量
+//   数据模型
 // =======================
-private val primaryBlue = Color(0xFF3B7DFF)
-private val skyBlue = Color(0xFF5D8BF4)
-private val pureSkyBlue = SolidColor(Color(0xFF3B7DFF))
-private val surfaceGray = Color(0xFFF2F5F9)
-private val bgGradient = listOf(Color(0xFFE8F2FF), Color.White)
-private val voiceRed = Color(0xFFFF5252)
-
-// =======================
-//   鏁?鎹?妯?鍨?// =======================
 data class ChatSession(
     val id: String,
     val title: String,
@@ -85,7 +91,8 @@ data class ChatSession(
 )
 
 // =======================
-//   涓?鐣?闈?// =======================
+//   主界面
+// =======================
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatScreen(
@@ -216,7 +223,7 @@ fun ChatScreen(
                             }
                         },
                         isRecording = isRecording,
-                        recordingDuration = recordingDuration / 10, // 杞崲涓虹
+                        recordingDuration = recordingDuration / 10, // 转换为秒
                         onRecordStart = {
                             if (!isAiThinking) {
                                 val file = audioRecorder.startRecording()
@@ -254,7 +261,7 @@ fun ChatScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Brush.verticalGradient(bgGradient))
+                        .background(Brush.verticalGradient(PageBlueGradient))
                         .padding(innerPadding)
                 ) {
                     LazyColumn(
@@ -303,7 +310,7 @@ fun ChatScreen(
                                     Text(
                                         text = "数康宝智能助手正在思考...",
                                         fontSize = 13.sp,
-                                        color = Color(0xFF8E9299),
+                                        color = TextSecondary,
                                         modifier = Modifier.padding(start = 4.dp)
                                     )
                                 }
@@ -328,7 +335,7 @@ fun ChatScreen(
             ModalBottomSheet(
                 onDismissRequest = { showAttachmentSheet = false },
                 sheetState = sheetState,
-                containerColor = Color(0xFFF7F8FA),
+                containerColor = SurfaceGraySoft,
                 dragHandle = { BottomSheetDefaults.DragHandle() }
             ) {
                 AttachmentMenuPanel(
@@ -375,7 +382,7 @@ fun FullScreenImageViewer(
                 .background(Color.Black.copy(alpha = 0.95f))
                 .clickable { onDismiss() }
         ) {
-            // 鍏抽棴鎸夐挳
+            // 关闭按钮
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier
@@ -445,7 +452,7 @@ fun BottomVoiceRecordPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(240.dp),
-            color = Color(0xFFF2F6FE),
+            color = SurfaceInfoSoft,
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             shadowElevation = 16.dp
         ) {
@@ -469,13 +476,13 @@ fun BottomVoiceRecordPanel(
                 Text(
                 text = if (isCancelling) "松开手指，取消发送" else "松手发送，上滑取消",
                     fontSize = 14.sp,
-                    color = if (isCancelling) voiceRed else Color(0xFF8E9299),
+                    color = if (isCancelling) voiceRed else TextSecondary,
                     fontWeight = FontWeight.Medium
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // 鐪熷疄闊抽噺娉㈠舰
+                // 实时音量波形
                 RealAudioWaveform(
                     isRecording = isRecording,
                     isCancelling = isCancelling,
@@ -541,7 +548,7 @@ fun RealAudioWaveform(
                     .clip(CircleShape)
                     .background(
                         when {
-                            isCancelling -> Color(0xFFB0B4BE)
+                            isCancelling -> cn.andrew.digitalhealth.presentation.ui.theme.GrayIndicator
                             volume > 0.7f -> voiceRed
                             else -> primaryBlue
                         }
@@ -565,7 +572,7 @@ fun ChatTopBar(onBack: () -> Unit, onMenuClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBackIosNew, "杩斿洖", tint = Color(0xFF1A1C1E), modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.ArrowBackIosNew, "返回", tint = TextPrimary, modifier = Modifier.size(20.dp))
             }
             Spacer(modifier = Modifier.width(4.dp))
             Surface(shape = CircleShape, color = skyBlue.copy(alpha = 0.15f), modifier = Modifier.size(38.dp)) {
@@ -573,18 +580,19 @@ fun ChatTopBar(onBack: () -> Unit, onMenuClick: () -> Unit) {
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text("鍋ュ悍鍔╂墜", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.Black.copy(alpha = 0.85f))
-                Text("瀹炴椂鍦ㄧ嚎", fontSize = 12.sp, color = primaryBlue, fontWeight = FontWeight.Medium)
+                Text("健康助手", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = TextPrimary.copy(alpha = 0.85f))
+                Text("实时在线", fontSize = 12.sp, color = primaryBlue, fontWeight = FontWeight.Medium)
             }
             IconButton(onClick = onMenuClick) {
-                Icon(Icons.Default.Menu, "鍘嗗彶璁板綍", tint = Color(0xFF1A1C1E), modifier = Modifier.size(26.dp))
+                Icon(Icons.Default.Menu, "历史记录", tint = TextPrimary, modifier = Modifier.size(26.dp))
             }
         }
     }
 }
 
 // =======================
-//   搴?閮?杈?鍏?鏍?// =======================
+//   底部输入栏
+// =======================
 @Composable
 fun ChatInputBar(
     text: String,
@@ -618,14 +626,14 @@ fun ChatInputBar(
                         Icon(
                             Icons.Default.Keyboard,
                             "键盘",
-                            tint = Color(0xFF5A5E66),
+                            tint = TextQuaternary,
                             modifier = Modifier.size(28.dp)
                         )
                     } else {
                         Icon(
                             Icons.Rounded.Mic,
                             "语音",
-                            tint = Color(0xFF5A5E66),
+                            tint = TextQuaternary,
                             modifier = Modifier.size(28.dp)
                         )
                     }
@@ -688,7 +696,7 @@ fun ChatInputBar(
                                         },
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isRecording) voiceRed else Color(0xFF1A1C1E)
+                                        color = if (isRecording) voiceRed else TextPrimary
                                     )
                                 }
                             }
@@ -704,7 +712,7 @@ fun ChatInputBar(
                                 contentAlignment = Alignment.CenterStart
                             ) {
                                 if (text.isEmpty()) {
-                                    Text("描述症状或提问...", color = Color(0xFFA0A5B0), fontSize = 15.sp)
+                                    Text("描述症状或提问...", color = TextSoft, fontSize = 15.sp)
                                 }
                                 BasicTextField(
                                     value = text,
@@ -736,7 +744,7 @@ fun ChatInputBar(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            Icons.Default.Send,
+                            Icons.AutoMirrored.Filled.Send,
                             "发送",
                             tint = Color.White,
                             modifier = Modifier
@@ -748,8 +756,8 @@ fun ChatInputBar(
                     IconButton(onClick = onAddClick, modifier = Modifier.size(44.dp)) {
                         Icon(
                             Icons.Default.AddCircleOutline,
-                            "闄勪欢",
-                            tint = Color(0xFF5A5E66),
+                            "附件",
+                            tint = TextQuaternary,
                             modifier = Modifier.size(30.dp)
                         )
                     }
@@ -771,7 +779,7 @@ fun HistoryDrawerContent(
     ModalDrawerSheet(
         modifier = Modifier.width(310.dp),
         drawerShape = RoundedCornerShape(topEnd = 32.dp, bottomEnd = 32.dp),
-        drawerContainerColor = Color(0xFFF9FAFC)
+        drawerContainerColor = SurfaceCard
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(
@@ -783,7 +791,7 @@ fun HistoryDrawerContent(
                     "历史会话",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF1A1C1E),
+                    color = TextPrimary,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -817,7 +825,7 @@ fun HistoryDrawerContent(
                         Text(
                             category,
                             fontSize = 12.sp,
-                            color = Color(0xFF8E9299),
+                            color = TextSecondary,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(start = 12.dp, top = 20.dp, bottom = 10.dp)
                         )
@@ -838,8 +846,8 @@ fun HistoryDrawerContent(
 @Composable
 fun HistoryItem(session: ChatSession, isActive: Boolean, onClick: () -> Unit) {
     val bgColor = if (isActive) primaryBlue.copy(alpha = 0.08f) else Color.Transparent
-    val contentColor = if (isActive) primaryBlue else Color(0xFF333333)
-    val iconTint = if (isActive) primaryBlue else Color(0xFF9AA0A6)
+    val contentColor = if (isActive) primaryBlue else TextPrimary.copy(alpha = 0.88f)
+    val iconTint = if (isActive) primaryBlue else TextSoft
 
     Surface(
         modifier = Modifier
@@ -870,7 +878,7 @@ fun HistoryItem(session: ChatSession, isActive: Boolean, onClick: () -> Unit) {
                     Text(
                         session.subtitle,
                         fontSize = 12.sp,
-                        color = Color(0xFF8E9299),
+                        color = TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -881,7 +889,7 @@ fun HistoryItem(session: ChatSession, isActive: Boolean, onClick: () -> Unit) {
                 Text(
                     session.timeLabel,
                     fontSize = 11.sp,
-                    color = Color(0xFF9AA0A6)
+                    color = TextSoft
                 )
             }
         }
@@ -906,12 +914,13 @@ private fun buildTimeLabel(timestamp: Long): String {
 }
 
 // =======================
-//   娑?鎭?姘?娉?缁?浠?// =======================
+//   消息气泡组件
+// =======================
 @Composable
 fun ChatBubble(
     message: ChatMessage,
-    isPlaying: Boolean = false,        // 鏂板
-    playProgress: Float = 0f,          // 鏂板
+    isPlaying: Boolean = false,
+    playProgress: Float = 0f,
     onVoiceClick: () -> Unit = {},
     onImageClick: (String) -> Unit
 ) {
@@ -950,7 +959,7 @@ fun ChatBubble(
                         onClick = onVoiceClick
                     )
                 }
-                // 鍥剧墖娑堟伅
+                // 图片消息
                 message.isImage && message.imageUrl != null -> {
                     ImageBubble(
                         imageUrl = message.imageUrl,
@@ -959,7 +968,7 @@ fun ChatBubble(
                         onImageClick = onImageClick
                     )
                 }
-                // 鏂囧瓧娑堟伅
+                // 文本消息
                 else -> {
                     TextBubble(text = message.text, isUser = message.isUser)
                 }
@@ -984,8 +993,8 @@ fun VoiceBubble(
     val formattedDuration = String.format("%d\"", duration)
 
     val waveColor = when {
-        isPlaying -> if (isUser) Color.White else Color(0xFF3B7DFF)
-        else -> if (isUser) Color.White.copy(alpha = 0.6f) else Color(0xFF3B7DFF).copy(alpha = 0.4f)
+        isPlaying -> if (isUser) Color.White else primaryBlue
+        else -> if (isUser) Color.White.copy(alpha = 0.6f) else primaryBlue.copy(alpha = 0.4f)
     }
 
     Surface(
@@ -998,7 +1007,7 @@ fun VoiceBubble(
             bottomStart = if (isUser) 20.dp else 4.dp,
             bottomEnd = if (isUser) 4.dp else 20.dp
         ),
-        color = if (isUser) Color(0xFF3B7DFF) else Color.White,
+        color = if (isUser) primaryBlue else Color.White,
         shadowElevation = if (isUser) 0.dp else 4.dp
     ) {
         Row(
@@ -1010,7 +1019,7 @@ fun VoiceBubble(
                 Icon(
                     imageVector = if (playing) Icons.Default.Pause else Icons.Rounded.Mic,
                     contentDescription = if (playing) "暂停" else "播放",
-                    tint = if (isUser) Color.White else Color(0xFF3B7DFF),
+                    tint = if (isUser) Color.White else primaryBlue,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -1058,14 +1067,15 @@ fun VoiceBubble(
             Text(
                 text = formattedDuration,
                 fontSize = 12.sp,
-                color = if (isUser) Color.White.copy(alpha = 0.8f) else Color(0xFF8E9299)
+                color = if (isUser) Color.White.copy(alpha = 0.8f) else TextSecondary
             )
         }
     }
 }
 
 // =======================
-//   鍥?鐗?姘?娉?// =======================
+//   图片气泡
+// =======================
 @Composable
 fun ImageBubble(
     imageUrl: String,
@@ -1131,7 +1141,8 @@ fun ImageBubble(
 }
 
 // =======================
-//   鏂?瀛?姘?娉?// =======================
+//   文本气泡
+// =======================
 @Composable
 fun TextBubble(text: String, isUser: Boolean) {
     Surface(
@@ -1156,7 +1167,8 @@ fun TextBubble(text: String, isUser: Boolean) {
 }
 
 // =======================
-//   闄?浠?鑿?鍗?// =======================
+//   附件面板
+// =======================
 @Composable
 fun AttachmentMenuPanel(onImageClick: () -> Unit, onFileClick: () -> Unit) {
     Row(
@@ -1166,7 +1178,7 @@ fun AttachmentMenuPanel(onImageClick: () -> Unit, onFileClick: () -> Unit) {
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
         AttachmentItem(Icons.Rounded.Image, "相册/拍照", primaryBlue, onImageClick)
-        AttachmentItem(Icons.Rounded.Folder, "上传文件", Color(0xFFF5A623), onFileClick)
+        AttachmentItem(Icons.Rounded.Folder, "上传文件", WarningAmber, onFileClick)
     }
 }
 
@@ -1190,7 +1202,6 @@ fun AttachmentItem(icon: ImageVector, text: String, color: Color, onClick: () ->
             }
         }
         Spacer(modifier = Modifier.height(10.dp))
-        Text(text, fontSize = 12.sp, color = Color(0xFF5A5E66), fontWeight = FontWeight.Medium)
+        Text(text, fontSize = 12.sp, color = TextQuaternary, fontWeight = FontWeight.Medium)
     }
 }
-

@@ -58,7 +58,7 @@ class AudioPlayer {
                                 progressHandler?.postDelayed(this, 100)
                             }
                         } catch (e: Exception) {
-                            // MediaPlayer 鍙兘宸查噴鏀?
+                            // MediaPlayer 可能已经被释放
                         }
                     }
                 }

@@ -27,6 +27,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import cn.andrew.digitalhealth.presentation.ui.theme.BrandBlue
+import cn.andrew.digitalhealth.presentation.ui.theme.TextMuted
+import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimary
 
 @Composable
 fun HealthQAContent(navController: NavController) {
@@ -51,13 +54,13 @@ fun HealthQAContent(navController: NavController) {
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = Color(0xFF3B7DFF).copy(alpha = 0.15f),
+                    color = BrandBlue.copy(alpha = 0.15f),
                     modifier = Modifier.size(64.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.AutoAwesome,
                         contentDescription = null,
-                        tint = Color(0xFF3B7DFF),
+                        tint = BrandBlue,
                         modifier = Modifier.padding(16.dp)
                     )
                 }
@@ -68,7 +71,7 @@ fun HealthQAContent(navController: NavController) {
                     text = "数康宝智能健康助手",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.Black.copy(alpha = 0.8f)
+                    color = TextPrimary.copy(alpha = 0.8f)
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -76,7 +79,7 @@ fun HealthQAContent(navController: NavController) {
                 Text(
                     text = "全天候在线，解答您的健康疑问、报告解读与用药建议。",
                     fontSize = 14.sp,
-                    color = Color.Gray,
+                    color = TextMuted,
                     textAlign = TextAlign.Center,
                     lineHeight = 20.sp
                 )
@@ -88,7 +91,7 @@ fun HealthQAContent(navController: NavController) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B7DFF)),
+                    colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
                     shape = RoundedCornerShape(24.dp)
                 ) {
                     Text("立即提问", fontSize = 16.sp, color = Color.White)

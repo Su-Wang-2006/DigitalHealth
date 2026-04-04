@@ -7,7 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -24,6 +24,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import cn.andrew.digitalhealth.presentation.model.MetricItem
+import cn.andrew.digitalhealth.presentation.ui.theme.AccentBlue
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceCard
+import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimary
+import cn.andrew.digitalhealth.presentation.ui.theme.TextSoft
 import cn.andrew.digitalhealth.presentation.viewmodel.MetricViewModel
 import androidx.compose.foundation.lazy.items
 
@@ -52,10 +56,10 @@ fun HealthMetricsContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = "常用指标", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1A1C1E))
+                    Text(text = "常用指标", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
 
                     Surface(
-                        color = Color(0xFF3B71FF),
+                        color = AccentBlue,
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.clickable {
                             navController.navigate("edit_metrics")
@@ -98,7 +102,7 @@ fun MetricCardItem(
             .clip(RoundedCornerShape(16.dp)) // 保证点击波纹（Ripple）也是圆角的
             .clickable { onClick() },        // 绑定点击事件
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFFF3F7FA)
+        color = SurfaceCard
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -106,27 +110,27 @@ fun MetricCardItem(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.size(6.dp).background(Color(0xFF3B71FF), CircleShape))
+                    Box(modifier = Modifier.size(6.dp).background(AccentBlue, CircleShape))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(text = metric.title, color = Color(0xFF3B71FF), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text(text = metric.title, color = AccentBlue, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(text = metric.unit, color = Color(0xFF3B71FF).copy(alpha = 0.7f), fontSize = 13.sp)
+                    Text(text = metric.unit, color = AccentBlue.copy(alpha = 0.7f), fontSize = 13.sp)
                 }
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
                     val firstItem = metric.values.first()
                     Column {
-                        Text(text = firstItem.value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1A1C1E))
+                        Text(text = firstItem.value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                         Spacer(modifier = Modifier.height(2.dp))
-                        Text(text = firstItem.label, fontSize = 12.sp, color = Color(0xFF8A92A3))
+                        Text(text = firstItem.label, fontSize = 12.sp, color = TextSoft)
                     }
                 }
             }
             Box(
-                modifier = Modifier.size(32.dp).background(Color(0xFF3B71FF), CircleShape),
+                modifier = Modifier.size(32.dp).background(AccentBlue, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.ArrowForward, "详情", tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, "详情", tint = Color.White, modifier = Modifier.size(18.dp))
             }
         }
     }

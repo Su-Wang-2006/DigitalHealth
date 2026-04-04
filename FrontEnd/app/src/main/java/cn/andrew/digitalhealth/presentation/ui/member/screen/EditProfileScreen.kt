@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -44,8 +46,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import cn.andrew.digitalhealth.presentation.viewmodel.MemberViewModel
+import cn.andrew.digitalhealth.presentation.ui.member.state.MemberEffect
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
@@ -53,12 +57,15 @@ import androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale
 import android.app.Activity
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.ui.graphics.vector.ImageVector
-
-// --- 棰滆壊閰嶇疆 ---
-private val BrandBlue = Color(0xFF3B7DFF)
-private val GradientLightBlue = Color(0xFFE3F2FD)
-private val TextSecondary = Color(0xFF999999)
-private val ErrorRed = Color(0xFFFF4D4F)
+import cn.andrew.digitalhealth.presentation.ui.theme.BrandBlue
+import cn.andrew.digitalhealth.presentation.ui.theme.ErrorRed
+import cn.andrew.digitalhealth.presentation.ui.theme.LightBlueHeader as GradientLightBlue
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceBluePill
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceGraySoft
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceNeutralSoft
+import cn.andrew.digitalhealth.presentation.ui.theme.TextDisabled
+import cn.andrew.digitalhealth.presentation.ui.theme.TextTertiary
+import cn.andrew.digitalhealth.presentation.ui.theme.TextMuted as TextSecondary
 
 private object NoIndication : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): Modifier.Node = object : Modifier.Node() {}
@@ -79,10 +86,9 @@ fun EditProfileScreen(
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
-
-    val isLoading = memberViewModel.isLoading
-    val errorMessage = memberViewModel.errorMessage
-    val createSuccess = memberViewModel.createSuccess
+    val uiState by memberViewModel.uiState.collectAsStateWithLifecycle()
+    val isLoading = uiState.isLoading
+    val errorMessage = uiState.errorMessage
 
     var nameState by remember { mutableStateOf(TextFieldValue("")) }
     var birthday by remember { mutableStateOf("") }
@@ -104,11 +110,13 @@ fun EditProfileScreen(
         }
     }
 
-    LaunchedEffect(createSuccess) {
-        if (createSuccess) {
-            Toast.makeText(context, "成员创建成功", Toast.LENGTH_SHORT).show()
-            memberViewModel.resetState()
-            onEditDone()
+    LaunchedEffect(memberViewModel) {
+        memberViewModel.effect.collect { effect ->
+            if (effect is MemberEffect.MemberCreated) {
+                Toast.makeText(context, "成员创建成功", Toast.LENGTH_SHORT).show()
+                memberViewModel.resetState()
+                onEditDone()
+            }
         }
     }
 
@@ -188,7 +196,7 @@ fun EditProfileScreen(
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                         navigationIcon = {
                             IconButton(onClick = onBack) {
-                                Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = BrandBlue)
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = BrandBlue)
                             }
                         }
                     )
@@ -201,7 +209,7 @@ fun EditProfileScreen(
                 ) {
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    // 澶村儚鍖哄煙
+                    // 头像区域
                     Box(
                         contentAlignment = Alignment.BottomEnd,
                         modifier = Modifier.noRippleClickable { showImagePicker = true }
@@ -210,7 +218,7 @@ fun EditProfileScreen(
                             modifier = Modifier
                                 .size(100.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFF2F2F2)),
+                                .background(SurfaceNeutralSoft),
                             contentAlignment = Alignment.Center
                         ) {
                             if (selectedImageUri != null) {
@@ -261,7 +269,7 @@ fun EditProfileScreen(
                             decorationBox = { innerTextField ->
                                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
                                     if (nameState.text.isEmpty() && !isNameFocused) {
-                                        Text("请输入姓名", color = Color(0xFFCCCCCC), fontSize = 16.sp)
+                                        Text("请输入姓名", color = TextDisabled, fontSize = 16.sp)
                                     }
                                     innerTextField()
                                 }
@@ -274,13 +282,13 @@ fun EditProfileScreen(
                             text = if (birthday.isEmpty()) "请选择生日" else birthday,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Medium,
-                            color = if (birthday.isEmpty()) Color(0xFFCCCCCC) else cn.andrew.digitalhealth.presentation.ui.common.component.TextMain,
+                            color = if (birthday.isEmpty()) TextDisabled else cn.andrew.digitalhealth.presentation.ui.common.component.TextMain,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth().offset(x = contentOffset)
                         )
                     }
 
-                    // 鎬у埆閫夋嫨
+                    // 性别选择
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("性别", modifier = Modifier.width(80.dp), fontSize = 16.sp, color = Color.Gray)
                         Row(modifier = Modifier.weight(1f).offset(x = contentOffset), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -298,8 +306,7 @@ fun EditProfileScreen(
                                 name = nameState.text.trim(),
                                 birthday = birthday,
                                 gender = gender,
-                                avatarUri = selectedImageUri,
-                                onSuccess = {}
+                                avatarUri = selectedImageUri
                             )
                         },
                         modifier = Modifier.fillMaxWidth().height(54.dp),
@@ -379,7 +386,7 @@ fun EditProfileScreen(
     }
 }
 
-// ==================== 浠ヤ笅鏄寮曠敤鐨勭粍浠跺疄鐜?====================
+// ==================== 下方为当前页面复用的组件实现 ====================
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -444,7 +451,7 @@ fun ImagePickerOption(
             .height(56.dp)
             .noRippleClickable(onClick),
         shape = RoundedCornerShape(12.dp),
-        color = Color(0xFFF5F7FA)
+        color = SurfaceGraySoft
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -467,7 +474,7 @@ fun ImagePickerOption(
             Icon(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = null,
-                tint = Color(0xFFCCCCCC),
+                tint = TextDisabled,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -481,7 +488,7 @@ fun InfoRow(label: String, showArrow: Boolean = false, onClick: (() -> Unit)? = 
             Text(text = label, modifier = Modifier.align(Alignment.CenterStart).width(80.dp), fontSize = 16.sp, color = Color.Gray)
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { content() }
             if (showArrow) {
-                Icon(Icons.Default.ArrowForwardIos, contentDescription = null, modifier = Modifier.align(Alignment.CenterEnd).size(14.dp), tint = Color(0xFFCCCCCC))
+                Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, modifier = Modifier.align(Alignment.CenterEnd).size(14.dp), tint = TextDisabled)
             }
         }
         HorizontalDivider(color = Color.Black.copy(alpha = 0.05f), thickness = 1.dp)
@@ -604,7 +611,7 @@ fun DateInputField(
             modifier = Modifier
                 .weight(1f)
                 .height(48.dp)
-                .background(Color(0xFFF5F7FA), RoundedCornerShape(10.dp)),
+                .background(SurfaceGraySoft, RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center
         ) {
             BasicTextField(
@@ -626,7 +633,7 @@ fun DateInputField(
             text = label,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF666666),
+            color = TextTertiary,
             modifier = Modifier.padding(start = 8.dp)
         )
     }
@@ -634,8 +641,8 @@ fun DateInputField(
 
 @Composable
 fun GenderButton(text: String, selected: Boolean, onClick: () -> Unit) {
-    val backgroundColor = if (selected) Color(0xFFEBF2FF) else Color(0xFFF5F7FA)
-    val contentColor = if (selected) BrandBlue else Color(0xFF999999)
+    val backgroundColor = if (selected) SurfaceBluePill else SurfaceGraySoft
+    val contentColor = if (selected) BrandBlue else TextSecondary
     Surface(modifier = Modifier.width(100.dp).height(40.dp), shape = RoundedCornerShape(20.dp), color = backgroundColor, border = if (selected) BorderStroke(1.dp, BrandBlue) else null) {
         Box(modifier = Modifier.fillMaxSize().noRippleClickable { onClick() }, contentAlignment = Alignment.Center) {
             Text(text = text, color = contentColor, fontSize = 15.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)

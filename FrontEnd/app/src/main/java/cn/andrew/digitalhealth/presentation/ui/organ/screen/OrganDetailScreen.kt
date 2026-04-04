@@ -17,9 +17,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FolderOpen
@@ -34,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,12 +45,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.andrew.digitalhealth.domain.entity.OrganFinding
+import cn.andrew.digitalhealth.presentation.ui.theme.IconBlue
+import cn.andrew.digitalhealth.presentation.ui.theme.SuccessGreen
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceGraySoft as BgGray
+import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimary
+import cn.andrew.digitalhealth.presentation.ui.theme.TextSecondaryDark as TextSub
+import cn.andrew.digitalhealth.presentation.ui.theme.WarningOrange
 import cn.andrew.digitalhealth.presentation.viewmodel.OrganViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-private val ColorBlueIcon = Color(0xFF4A90E2)
-private val BgGray = Color(0xFFF7F8FA)
-private val TextMain = Color(0xFF1A1C1E)
-private val TextSub = Color(0xFF6B6E75)
+private val ColorBlueIcon = IconBlue
+private val TextMain = TextPrimary
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,8 +65,9 @@ fun OrganDetailScreen(
     onBack: () -> Unit
 ) {
     val scrollState = rememberScrollState()
-    val finding = remember(organName, organViewModel.portraitData) {
-        organViewModel.portraitData
+    val organUiState by organViewModel.uiState.collectAsStateWithLifecycle()
+    val finding = remember(organName, organUiState.portraitData) {
+        organUiState.portraitData
             ?.categories
             ?.flatMap { it.findings }
             ?.firstOrNull { it.organName == organName }
@@ -74,7 +81,7 @@ fun OrganDetailScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -89,7 +96,7 @@ fun OrganDetailScreen(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(Color(0xFFE8F5F1), BgGray),
+                        colors = listOf(cn.andrew.digitalhealth.presentation.ui.theme.SurfaceMint, BgGray),
                         startY = 0f,
                         endY = 1000f
                     )
@@ -111,14 +118,14 @@ fun OrganDetailScreen(
                 DetailSectionCard(title = "评价", icon = Icons.Default.ChatBubbleOutline) {
                     Text(
                         text = finding?.overallAssessment ?: "数据加载中...",
-                        color = if (finding?.abnormal == true) Color(0xFFFF9C40) else Color(0xFF39C08D),
+                        color = if (finding?.abnormal == true) WarningOrange else SuccessGreen,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(top = 8.dp)
                     )
                 }
 
-                DetailSectionCard(title = "健康总结", icon = Icons.Default.Assignment) {
+                DetailSectionCard(title = "健康总结", icon = Icons.AutoMirrored.Filled.Assignment) {
                     Text(
                         text = finding?.summaryText ?: "暂无详细总结",
                         color = TextSub,

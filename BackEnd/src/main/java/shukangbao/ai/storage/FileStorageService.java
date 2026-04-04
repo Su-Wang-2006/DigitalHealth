@@ -11,76 +11,102 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
-/**
- * 文件存储服务
- * 
- * 存储结构: storage/{accountId}/{memberId}/{date}/{filename}
- */
 @Service
 public class FileStorageService {
+
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd");
+    private static final Set<String> ALLOWED_ARCHIVE_EXTENSIONS = Set.of(
+            ".jpg", ".jpeg", ".png", ".webp", ".bmp", ".pdf"
+    );
+    private static final Set<String> ALLOWED_AVATAR_EXTENSIONS = Set.of(
+            ".jpg", ".jpeg", ".png", ".webp"
+    );
 
     @Value("${storage.base-path:data/storage}")
     private String basePath;
 
-    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd");
-
-    /**
-     * 存储上传的文件
-     *
-     * @param file      上传的文件
-     * @param accountId 账号ID
-     * @param memberId  成员ID
-     * @param date      报告日期
-     * @return 文件的相对存储路径
-     */
     public String store(MultipartFile file, Long accountId, Long memberId, LocalDate date) throws IOException {
-        // 构建目标目录路径
         String dateStr = date.format(DATE_FORMAT);
         Path targetDir = Paths.get(basePath, accountId.toString(), memberId.toString(), dateStr);
-
-        // 创建目录（如果不存在）
         Files.createDirectories(targetDir);
 
-        // 生成唯一文件名（避免冲突）
-        String originalFilename = file.getOriginalFilename();
-        String extension = "";
-        if (originalFilename != null && originalFilename.contains(".")) {
-            extension = originalFilename.substring(originalFilename.lastIndexOf("."));
-        }
-        String uniqueFilename = UUID.randomUUID().toString() + extension;
+        String extension = resolveExtension(file);
+        validateArchiveExtension(extension);
+        String uniqueFilename = UUID.randomUUID() + extension;
 
-        // 保存文件
         Path targetPath = targetDir.resolve(uniqueFilename);
         Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
 
-        // 返回相对路径
         return Paths.get(accountId.toString(), memberId.toString(), dateStr, uniqueFilename).toString();
     }
 
-    /**
-     * 获取文件的绝对路径
-     *
-     * @param relativePath 相对路径
-     * @return 绝对路径
-     */
+    public String storeAvatar(MultipartFile file, Long accountId, Long memberId) throws IOException {
+        Path targetDir = Paths.get(basePath, accountId.toString(), memberId.toString(), "avatar");
+        Files.createDirectories(targetDir);
+
+        String extension = resolveExtension(file);
+        validateAvatarExtension(extension);
+        String uniqueFilename = "avatar-" + UUID.randomUUID() + extension;
+
+        Path targetPath = targetDir.resolve(uniqueFilename);
+        Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
+
+        return Paths.get(accountId.toString(), memberId.toString(), "avatar", uniqueFilename).toString();
+    }
+
     public Path getAbsolutePath(String relativePath) {
         return Paths.get(basePath).resolve(relativePath);
     }
 
-    /**
-     * 删除文件
-     *
-     * @param relativePath 相对路径
-     * @return 是否删除成功
-     */
     public boolean delete(String relativePath) {
         try {
-            Path path = getAbsolutePath(relativePath);
-            return Files.deleteIfExists(path);
+            return Files.deleteIfExists(getAbsolutePath(relativePath));
         } catch (IOException e) {
             return false;
         }
+    }
+
+    private void validateArchiveExtension(String extension) {
+        if (!ALLOWED_ARCHIVE_EXTENSIONS.contains(extension)) {
+            throw new IllegalArgumentException("Unsupported file type: " + extension);
+        }
+    }
+
+    private void validateAvatarExtension(String extension) {
+        if (!ALLOWED_AVATAR_EXTENSIONS.contains(extension)) {
+            throw new IllegalArgumentException("Unsupported avatar file type: " + extension);
+        }
+    }
+
+    private String getExtension(String originalFilename) {
+        if (originalFilename == null || !originalFilename.contains(".")) {
+            return "";
+        }
+        return originalFilename.substring(originalFilename.lastIndexOf(".")).toLowerCase(Locale.ROOT);
+    }
+
+    private String resolveExtension(MultipartFile file) {
+        String extension = getExtension(file.getOriginalFilename());
+        if (!extension.isBlank()) {
+            return extension;
+        }
+
+        String contentType = file.getContentType();
+        if (contentType == null) {
+            return "";
+        }
+
+        return switch (contentType.toLowerCase(Locale.ROOT)) {
+            case "image/jpeg", "image/jpg" -> ".jpg";
+            case "image/png" -> ".png";
+            case "image/webp" -> ".webp";
+            case "image/bmp" -> ".bmp";
+            case "application/pdf" -> ".pdf";
+            default -> "";
+        };
     }
 }

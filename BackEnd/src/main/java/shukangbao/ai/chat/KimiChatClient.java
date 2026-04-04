@@ -15,61 +15,36 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/**
- * Kimi API 多轮对话客户端
- * 维护完整的消息历史，支持上下文注入，可用于 RAG 场景
- */
 public class KimiChatClient {
 
     private static final Logger LOGGER = Logger.getLogger(KimiChatClient.class.getName());
     private static final int MAX_RETRIES = 2;
+    private static final int MAX_HISTORY_MESSAGES = 24;
     private static final long RETRY_DELAY_MS = 3000;
     private static final MediaType JSON_TYPE = MediaType.parse("application/json; charset=utf-8");
 
     private final List<JSONObject> messages = new ArrayList<>();
 
-    /**
-     * 创建客户端并初始化 system prompt
-     */
     public KimiChatClient() {
-        JSONObject systemMsg = new JSONObject()
-                .put("role", "system")
-                .put("content", ChatConfig.SYSTEM_PROMPT);
-        messages.add(systemMsg);
+        messages.add(new JSONObject().put("role", "system").put("content", ChatConfig.SYSTEM_PROMPT));
     }
 
-    /**
-     * 创建客户端并使用自定义 system prompt
-     */
     public KimiChatClient(String customSystemPrompt) {
-        JSONObject systemMsg = new JSONObject()
-                .put("role", "system")
-                .put("content", customSystemPrompt);
-        messages.add(systemMsg);
+        messages.add(new JSONObject().put("role", "system").put("content", customSystemPrompt));
     }
 
-    /**
-     * 注入上下文消息，可用于 RAG 检索结果或报告结构化数据
-     *
-     * @param role    消息角色，system / user / assistant
-     * @param content 消息内容
-     */
     public void injectContext(String role, String content) {
         messages.add(new JSONObject().put("role", role).put("content", content));
+        trimHistoryIfNeeded();
     }
 
-    /**
-     * 发送用户消息并获取 Kimi 回复
-     *
-     * @param userMessage 用户消息文本
-     * @return Kimi 的回复文本，失败时返回错误描述
-     */
     public String sendChat(String userMessage) {
         if (!ChatConfig.isReady()) {
             return "[错误] Chat 配置未就绪: " + ChatConfig.getInitError();
         }
 
         messages.add(new JSONObject().put("role", "user").put("content", userMessage));
+        trimHistoryIfNeeded();
 
         for (int attempt = 0; attempt <= MAX_RETRIES; attempt++) {
             try {
@@ -80,8 +55,8 @@ public class KimiChatClient {
 
                 String reply = executeRequest();
                 messages.add(new JSONObject().put("role", "assistant").put("content", reply));
+                trimHistoryIfNeeded();
                 return reply;
-
             } catch (RetryableException e) {
                 LOGGER.warning("[KimiChat] 可重试错误: " + e.getMessage());
                 if (attempt == MAX_RETRIES) {
@@ -99,9 +74,6 @@ public class KimiChatClient {
         return "[错误] 所有重试均失败";
     }
 
-    /**
-     * 执行单次 HTTP 请求
-     */
     private String executeRequest() throws Exception {
         JSONObject payload = new JSONObject()
                 .put("model", ChatConfig.KIMI_MODEL)
@@ -156,16 +128,10 @@ public class KimiChatClient {
         }
     }
 
-    /**
-     * 获取当前对话历史长度
-     */
     public int getHistorySize() {
         return messages.size();
     }
 
-    /**
-     * 清空对话历史，保留 system prompt
-     */
     public void clearHistory() {
         if (!messages.isEmpty()) {
             JSONObject systemMsg = messages.get(0);
@@ -174,11 +140,18 @@ public class KimiChatClient {
         }
     }
 
-    /**
-     * 可重试异常标记
-     */
+    private void trimHistoryIfNeeded() {
+        if (messages.size() <= MAX_HISTORY_MESSAGES) {
+            return;
+        }
+
+        while (messages.size() > MAX_HISTORY_MESSAGES) {
+            messages.remove(1);
+        }
+    }
+
     private static class RetryableException extends Exception {
-        public RetryableException(String message) {
+        private RetryableException(String message) {
             super(message);
         }
     }

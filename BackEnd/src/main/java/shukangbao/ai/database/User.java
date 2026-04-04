@@ -1,24 +1,40 @@
 package shukangbao.ai.database;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.Table;
 import org.hibernate.annotations.CreationTimestamp;
+
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "users")
+@Table(name = "users", indexes = {
+        @Index(name = "idx_users_phone", columnList = "phone", unique = true),
+        @Index(name = "idx_users_auth_token", columnList = "auth_token", unique = true)
+})
 public class User {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(unique = true, nullable = false)
+    @Column(unique = true, nullable = false, length = 32)
     private String phone;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 100)
     private String password;
 
+    @Column(length = 100)
     private String username;
+
+    @Column(name = "auth_token", unique = true, length = 255)
+    private String authToken;
+
+    private LocalDateTime tokenIssuedAt;
 
     @CreationTimestamp
     @Column(updatable = false)
@@ -26,7 +42,6 @@ public class User {
 
     private LocalDateTime lastLoginAt;
 
-    // Getter 和 Setter
     public Long getId() {
         return id;
     }
@@ -57,6 +72,22 @@ public class User {
 
     public void setUsername(String username) {
         this.username = username;
+    }
+
+    public String getAuthToken() {
+        return authToken;
+    }
+
+    public void setAuthToken(String authToken) {
+        this.authToken = authToken;
+    }
+
+    public LocalDateTime getTokenIssuedAt() {
+        return tokenIssuedAt;
+    }
+
+    public void setTokenIssuedAt(LocalDateTime tokenIssuedAt) {
+        this.tokenIssuedAt = tokenIssuedAt;
     }
 
     public LocalDateTime getCreatedAt() {

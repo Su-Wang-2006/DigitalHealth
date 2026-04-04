@@ -1,12 +1,27 @@
 package shukangbao.ai.database;
 
-import jakarta.persistence.*;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+
 import java.time.LocalDateTime;
 import java.util.List;
 
 @Entity
 @Table(name = "organ_profiles", uniqueConstraints = {
-        @UniqueConstraint(columnNames = { "organ_type_id", "organ_name" })
+        @UniqueConstraint(columnNames = {"organ_type_id", "organ_name"})
+}, indexes = {
+        @Index(name = "idx_organ_profiles_type", columnList = "organ_type_id")
 })
 public class OrganProfile {
 
@@ -21,15 +36,13 @@ public class OrganProfile {
     @Column(name = "organ_name", nullable = false, length = 50)
     private String organName;
 
-    @Column(columnDefinition = "TEXT")
-    private String summary; // AI 生成的器官健康综述 JSON
+    @Column(columnDefinition = "LONGTEXT")
+    private String summary;
 
     private LocalDateTime updatedAt;
 
     @OneToMany(mappedBy = "organProfile", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrganReportRef> reportRefs;
-
-    // Getters and Setters
 
     public Long getId() {
         return id;

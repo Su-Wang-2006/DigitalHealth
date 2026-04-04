@@ -6,64 +6,63 @@ import org.springframework.transaction.annotation.Transactional;
 import shukangbao.ai.Desensitizer;
 
 /**
- * 报告服务 - 处理OCR结果保存
- * 
- * 注意：所有存入数据库的文本数据都会自动进行敏感信息脱敏处理
+ * 报告服务，负责保存结构化结果和维护处理状态。
+ *
+ * 注意：写入数据库的文本数据会先做脱敏处理。
  */
 @Service
 public class ReportService {
+
+    public static final String STATUS_PENDING = "pending";
+    public static final String STATUS_OCR_PROCESSING = "ocr_processing";
+    public static final String STATUS_STRUCTURING = "structuring";
+    public static final String STATUS_POST_PROCESSING = "post_processing";
+    public static final String STATUS_AI_SUMMARY_GENERATING = "ai_summary_generating";
+    public static final String STATUS_PORTRAIT_GENERATING = "portrait_generating";
+    public static final String STATUS_COMPLETED = "completed";
+    public static final String STATUS_OCR_FAILED = "ocr_failed";
+    public static final String STATUS_STRUCTURING_FAILED = "structuring_failed";
+    public static final String STATUS_PORTRAIT_FAILED = "portrait_failed";
+    public static final String STATUS_PROCESSING_FAILED = "processing_failed";
 
     @Autowired
     private ReportRepository reportRepository;
 
     /**
-     * 保存OCR处理结果到报告
-     * 
-     * @param reportId       报告ID
-     * @param structuredData Kimi结构化JSON（已脱敏）
-     * @return 更新后的Report
-     * 
-     *         注意：不再保存OCR原文，只保存结构化后的JSON
+     * 保存 OCR 后的结构化结果。
+     *
+     * 注意：不再保存 OCR 原始文本，只保留结构化后的 JSON。
      */
     @Transactional
     public Report saveOcrResult(Long reportId, String ocrMarkdown, String structuredData) {
         Report report = reportRepository.findById(reportId)
                 .orElseThrow(() -> new IllegalArgumentException("Report not found: " + reportId));
 
-        // 只保存结构化数据，不再保存OCR原文（节省空间，避免冗余）
-        // report.setOcrMarkdown(...) // 已移除
-        // 1. 先脱敏
         String maskedData = Desensitizer.autoMask(structuredData);
         report.setStructuredData(maskedData);
 
-        // 2. 从脱敏后的数据中提取关键字段
         ReportExtractor.ReportSummary summary = ReportExtractor.extract(maskedData, report.getReportType());
         report.setHospitalName(summary.hospital);
         report.setDepartment(summary.department);
         report.setDiagnosis(summary.diagnosis);
 
-        report.setStatus("completed");
-
         return reportRepository.save(report);
     }
 
     /**
-     * 仅保存结构化数据（跳过OCR步骤时使用）
+     * 仅保存结构化数据，适用于跳过 OCR 时的处理链。
      */
     @Transactional
     public Report saveStructuredData(Long reportId, String structuredData) {
         Report report = reportRepository.findById(reportId)
                 .orElseThrow(() -> new IllegalArgumentException("Report not found: " + reportId));
 
-        // 敏感信息脱敏后再存储
         report.setStructuredData(Desensitizer.autoMask(structuredData));
-        report.setStatus("completed");
-
         return reportRepository.save(report);
     }
 
     /**
-     * 更新报告状态
+     * 更新报告处理状态。
      */
     @Transactional
     public Report updateStatus(Long reportId, String status) {
@@ -75,18 +74,14 @@ public class ReportService {
     }
 
     /**
-     * 根据ID获取报告
+     * 根据 ID 查询报告。
      */
     public Report getById(Long reportId) {
         return reportRepository.findById(reportId).orElse(null);
     }
 
     /**
-     * 保存AIrep单份报告解读结果
-     * 
-     * @param reportId      报告ID
-     * @param reportSummary airep模块生成的单份报告解读
-     * @return 更新后的Report
+     * 保存 AI 报告解读结果。
      */
     @Transactional
     public Report saveReportSummary(Long reportId, String reportSummary) {

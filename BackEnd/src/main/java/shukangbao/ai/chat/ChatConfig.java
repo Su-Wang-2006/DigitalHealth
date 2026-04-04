@@ -1,66 +1,86 @@
 package shukangbao.ai.chat;
 
-import java.io.IOException;
-import java.io.InputStream;
+import shukangbao.ai.common.ResourceConfigSupport;
+
 import java.util.Properties;
 import java.util.logging.Logger;
 
-/**
- * Chat配置管理
- */
 public class ChatConfig {
 
     private static final Logger LOGGER = Logger.getLogger(ChatConfig.class.getName());
+    private static final String RESOURCE_PATH = "shukangbao/ai/chat/resources/config.properties";
+    private static final String DEFAULT_SYSTEM_PROMPT =
+            "你是一名专业、克制、易理解的健康问答助手。请优先基于用户提供的信息作答，不要夸大结论。";
 
     public static String KIMI_API_URL;
     public static String KIMI_API_KEY;
     public static String KIMI_MODEL;
     public static String SYSTEM_PROMPT;
 
-    private static String INIT_ERROR = null;
+    private static String initError;
 
     static {
         loadConfig();
     }
 
+    private ChatConfig() {
+    }
+
     private static void loadConfig() {
-        Properties props = new Properties();
-        try (InputStream is = ChatConfig.class.getResourceAsStream("resources/config.properties")) {
-            if (is == null) {
-                INIT_ERROR = "找不到 chat/resources/config.properties";
-                LOGGER.severe(INIT_ERROR);
-                return;
+        try {
+            Properties props = ResourceConfigSupport.loadProperties(RESOURCE_PATH);
+
+            KIMI_API_URL = ResourceConfigSupport.resolveSetting(
+                    props,
+                    "kimi.chat.api.url",
+                    "digitalhealth.chat.kimiApiUrl",
+                    "DIGITALHEALTH_CHAT_KIMI_API_URL",
+                    "https://api.moonshot.cn/v1/chat/completions"
+            );
+            KIMI_API_KEY = ResourceConfigSupport.resolveSetting(
+                    props,
+                    "kimi.chat.api.key",
+                    "digitalhealth.chat.kimiApiKey",
+                    "DIGITALHEALTH_CHAT_KIMI_API_KEY",
+                    null
+            );
+            KIMI_MODEL = ResourceConfigSupport.resolveSetting(
+                    props,
+                    "kimi.chat.model",
+                    "digitalhealth.chat.kimiModel",
+                    "DIGITALHEALTH_CHAT_KIMI_MODEL",
+                    "kimi-k2-0711-preview"
+            );
+            SYSTEM_PROMPT = ResourceConfigSupport.resolveSetting(
+                    props,
+                    "kimi.chat.system.prompt",
+                    "digitalhealth.chat.systemPrompt",
+                    "DIGITALHEALTH_CHAT_SYSTEM_PROMPT",
+                    DEFAULT_SYSTEM_PROMPT
+            );
+
+            if (!ResourceConfigSupport.isNotBlank(KIMI_API_URL)) {
+                initError = "缺少 Kimi 聊天 API URL 配置";
+            } else if (!ResourceConfigSupport.isNotBlank(KIMI_API_KEY)) {
+                initError = "缺少 Kimi 聊天 API Key 配置";
             }
-            props.load(is);
 
-            KIMI_API_URL = props.getProperty("kimi.chat.api.url");
-            KIMI_API_KEY = props.getProperty("kimi.chat.api.key");
-            KIMI_MODEL = props.getProperty("kimi.chat.model", "kimi-k2-0711-preview");
-            SYSTEM_PROMPT = props.getProperty("kimi.chat.system.prompt", "你是一个专业的医疗健康助手。");
-
-            if (KIMI_API_URL == null || KIMI_API_URL.trim().isEmpty()) {
-                INIT_ERROR = "配置缺少 kimi.chat.api.url";
-            } else if (KIMI_API_KEY == null || KIMI_API_KEY.trim().isEmpty()) {
-                INIT_ERROR = "配置缺少 kimi.chat.api.key";
-            }
-
-            if (INIT_ERROR != null) {
-                LOGGER.severe(INIT_ERROR);
+            if (initError != null) {
+                LOGGER.severe(initError);
             } else {
                 LOGGER.info("[ChatConfig] 配置加载成功, model=" + KIMI_MODEL);
             }
-
-        } catch (IOException e) {
-            INIT_ERROR = "chat 配置文件读取失败: " + e.getMessage();
-            LOGGER.severe(INIT_ERROR);
+        } catch (Exception e) {
+            initError = "读取聊天配置失败: " + e.getMessage();
+            LOGGER.severe(initError);
         }
     }
 
     public static String getInitError() {
-        return INIT_ERROR;
+        return initError;
     }
 
     public static boolean isReady() {
-        return INIT_ERROR == null;
+        return initError == null;
     }
 }

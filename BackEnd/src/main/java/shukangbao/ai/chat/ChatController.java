@@ -6,14 +6,15 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import shukangbao.ai.auth.ApiResponse;
 
-import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Logger;
 
@@ -22,9 +23,10 @@ import java.util.logging.Logger;
 public class ChatController {
 
     private static final Logger LOGGER = Logger.getLogger(ChatController.class.getName());
-
     private static final String IMAGE_DIR = "picture";
     private static final String AUDIO_DIR = "audio";
+    private static final Set<String> IMAGE_EXTENSIONS = Set.of(".jpg", ".jpeg", ".png", ".webp", ".bmp");
+    private static final Set<String> AUDIO_EXTENSIONS = Set.of(".wav", ".pcm", ".amr", ".m4a");
 
     @Autowired
     private ChatService chatService;
@@ -32,7 +34,6 @@ public class ChatController {
     @Value("${storage.base-path:}")
     private String storagePath;
 
-    /* ======================= 文本问答 ======================= */
     @PostMapping("/text")
     public ResponseEntity<?> textChat(@RequestBody Map<String, String> body) {
         try {
@@ -43,18 +44,12 @@ public class ChatController {
             if (isEmpty(message)) return badRequest("message 不能为空");
 
             String reply = chatService.textChat(sessionId, message);
-
-            return ok(Map.of(
-                    "sessionId", sessionId,
-                    "reply", reply
-            ));
-
+            return ok(Map.of("sessionId", sessionId, "reply", reply));
         } catch (Exception e) {
             return error("textChat", "问答失败", e);
         }
     }
 
-    /* ======================= 图片问答 ======================= */
     @PostMapping("/photo")
     public ResponseEntity<?> photoChat(
             @RequestParam("sessionId") String sessionId,
@@ -65,6 +60,7 @@ public class ChatController {
         try {
             if (isEmpty(sessionId)) return badRequest("sessionId 不能为空");
             if (file == null || file.isEmpty()) return badRequest("请上传图片文件");
+            validateExtension(file.getOriginalFilename(), IMAGE_EXTENSIONS, "图片");
 
             Path dir = ensureDir(IMAGE_DIR);
             String fileName = buildFileName(file.getOriginalFilename());
@@ -79,13 +75,11 @@ public class ChatController {
                     "reportType", reportType,
                     "imageUrl", imageUrl
             ));
-
         } catch (Exception e) {
             return error("photoChat", "拍照问答失败", e);
         }
     }
 
-    /* ======================= 语音（文本） ======================= */
     @PostMapping("/voice")
     public ResponseEntity<?> voiceChat(@RequestBody Map<String, String> body) {
         try {
@@ -96,18 +90,12 @@ public class ChatController {
             if (isEmpty(transcript)) return badRequest("transcript 不能为空");
 
             String reply = chatService.voiceChat(sessionId, transcript);
-
-            return ok(Map.of(
-                    "sessionId", sessionId,
-                    "reply", reply
-            ));
-
+            return ok(Map.of("sessionId", sessionId, "reply", reply));
         } catch (Exception e) {
             return error("voiceChat", "语音问答失败", e);
         }
     }
 
-    /* ======================= 语音文件 ======================= */
     @PostMapping("/voice/file")
     public ResponseEntity<?> voiceFileChat(
             @RequestParam("sessionId") String sessionId,
@@ -117,13 +105,13 @@ public class ChatController {
         try {
             if (isEmpty(sessionId)) return badRequest("sessionId 不能为空");
             if (audioFile == null || audioFile.isEmpty()) return badRequest("请上传语音文件");
+            validateExtension(audioFile.getOriginalFilename(), AUDIO_EXTENSIONS, "语音");
 
             Path dir = ensureDir(AUDIO_DIR);
             String fileName = buildFileName(audioFile.getOriginalFilename());
             Path path = saveFile(audioFile, dir, fileName);
 
             String transcript = chatService.recognizeSpeech(path.toFile());
-
             if (isEmpty(transcript)) {
                 return okError("语音识别失败，请清晰地说出内容");
             }
@@ -138,16 +126,13 @@ public class ChatController {
                     "duration", 0,
                     "audioUrl", audioUrl
             ));
-
         } catch (Exception e) {
             return error("voiceFileChat", "语音处理失败", e);
         }
     }
 
-    /* ======================= 工具方法 ======================= */
-
     private Path ensureDir(String subDir) throws Exception {
-        String base = (isEmpty(storagePath))
+        String base = isEmpty(storagePath)
                 ? System.getProperty("user.dir") + "/data/storage"
                 : storagePath;
 
@@ -167,22 +152,19 @@ public class ChatController {
     }
 
     private String buildFileName(String original) {
-        return UUID.randomUUID() + "_" + (original == null ? "file" : original);
+        String safeName = original == null ? "file" : Paths.get(original).getFileName().toString().replaceAll("[^a-zA-Z0-9._-]", "_");
+        return UUID.randomUUID() + "_" + safeName;
     }
 
     private String buildFullUrl(HttpServletRequest request, String relativePath) {
-        String scheme = request.getScheme();
-        String host = request.getServerName();
-        int port = request.getServerPort();
-
-        if ((scheme.equals("http") && port == 80) || (scheme.equals("https") && port == 443)) {
-            return scheme + "://" + host + relativePath;
-        }
-        return scheme + "://" + host + ":" + port + relativePath;
+        return ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path(relativePath)
+                .build()
+                .toUriString();
     }
 
-    private boolean isEmpty(String s) {
-        return s == null || s.trim().isEmpty();
+    private boolean isEmpty(String value) {
+        return value == null || value.trim().isEmpty();
     }
 
     private ResponseEntity<?> ok(Map<String, Object> data) {
@@ -201,5 +183,19 @@ public class ChatController {
         LOGGER.severe("[ChatController] " + tag + " 异常: " + e.getMessage());
         return ResponseEntity.internalServerError()
                 .body(ApiResponse.error(500, msg + ": " + e.getMessage()));
+    }
+
+    private void validateExtension(String originalFilename, Set<String> allowedExtensions, String fileTypeName) {
+        String extension = getExtension(originalFilename);
+        if (!allowedExtensions.contains(extension)) {
+            throw new IllegalArgumentException(fileTypeName + "文件类型不支持: " + extension);
+        }
+    }
+
+    private String getExtension(String originalFilename) {
+        if (originalFilename == null || !originalFilename.contains(".")) {
+            return "";
+        }
+        return originalFilename.substring(originalFilename.lastIndexOf(".")).toLowerCase(Locale.ROOT);
     }
 }

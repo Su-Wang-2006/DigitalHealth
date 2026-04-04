@@ -1,9 +1,20 @@
 package shukangbao.ai.database;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "organ_report_refs")
+@Table(name = "organ_report_refs", indexes = {
+        @Index(name = "idx_organ_report_refs_profile", columnList = "organ_profile_id"),
+        @Index(name = "idx_organ_report_refs_report", columnList = "report_id")
+})
 public class OrganReportRef {
 
     @Id
@@ -17,8 +28,6 @@ public class OrganReportRef {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "report_id", nullable = false)
     private Report report;
-
-    // Getters and Setters
 
     public Long getId() {
         return id;

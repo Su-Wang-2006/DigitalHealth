@@ -1,11 +1,20 @@
 package shukangbao.ai.storage;
 
-import com.fasterxml.jackson.databind.ObjectMapper; // 必须导入
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.*;
-import shukangbao.ai.database.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import shukangbao.ai.auth.AuthConstants;
+import shukangbao.ai.auth.ForbiddenException;
+import shukangbao.ai.database.Member;
+import shukangbao.ai.database.MemberRepository;
+import shukangbao.ai.database.OrganProfile;
+import shukangbao.ai.database.OrganType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,14 +26,15 @@ public class HealthPortraitController {
     @Autowired
     private MemberRepository memberRepository;
 
-    // Spring 默认自带的 JSON 解析器
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Transactional(readOnly = true)
     @GetMapping("/portrait/{memberId}")
-    public ResponseEntity<HealthPortraitDTO> getPortrait(@PathVariable Long memberId) {
-        Member member = memberRepository.findById(memberId).orElse(null);
-        if (member == null) return ResponseEntity.notFound().build();
+    public ResponseEntity<HealthPortraitDTO> getPortrait(
+            @RequestAttribute(AuthConstants.CURRENT_USER_ID_ATTR) Long currentUserId,
+            @PathVariable Long memberId) {
+        Member member = memberRepository.findByIdAndAccountId(memberId, currentUserId)
+                .orElseThrow(() -> new ForbiddenException("Member not found"));
 
         HealthPortraitDTO root = new HealthPortraitDTO();
         List<HealthPortraitDTO.CategoryDTO> categories = new ArrayList<>();
@@ -36,26 +46,25 @@ public class HealthPortraitController {
                 catDTO.setStatus(type.getStatus());
 
                 List<Object> findingsList = new ArrayList<>();
-
                 if (type.getOrganProfiles() != null) {
                     for (OrganProfile profile : type.getOrganProfiles()) {
                         String rawSummary = profile.getSummary();
-                        if (rawSummary != null) {
-                            try {
-                                // 【关键操作】：将 String 转为 Object，Jackson 序列化时就不会加斜杠
-                                Object jsonNode = objectMapper.readValue(rawSummary, Object.class);
-                                findingsList.add(jsonNode);
-                            } catch (Exception e) {
-                                // 如果解析失败，兜底存入原始字符串
-                                findingsList.add(rawSummary);
-                            }
+                        if (rawSummary == null) {
+                            continue;
+                        }
+                        try {
+                            findingsList.add(objectMapper.readValue(rawSummary, Object.class));
+                        } catch (Exception exception) {
+                            findingsList.add(rawSummary);
                         }
                     }
                 }
+
                 catDTO.setFindings(findingsList);
                 categories.add(catDTO);
             }
         }
+
         root.setCategories(categories);
         return ResponseEntity.ok(root);
     }

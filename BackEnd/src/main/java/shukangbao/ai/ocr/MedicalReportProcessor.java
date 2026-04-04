@@ -52,7 +52,7 @@ public class MedicalReportProcessor {
             try {
                 String content = null;
                 String fileType = fileUrl.toLowerCase().endsWith(".pdf") ? "pdf" : "pic";
-                System.out.println("OCR start processing");
+                outPutLogger.info("OCR start processing");
                 
              // 初始化百度OCR处理器
                 BaiduOCRProcessor fileProcessor = new BaiduOCRProcessor(
@@ -64,7 +64,7 @@ public class MedicalReportProcessor {
                 );
                 content = fileProcessor.processFile(fileUrl);
                 
-                System.out.println("OCR process complete");
+                outPutLogger.info("OCR process complete");
                 
                 if (content != null) {
                     combinedContent.append(content).append("\n");

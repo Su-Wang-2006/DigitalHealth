@@ -1,12 +1,28 @@
 package shukangbao.ai.database;
 
-import jakarta.persistence.*;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
 import org.hibernate.annotations.CreationTimestamp;
+
 import java.time.LocalDateTime;
 import java.util.List;
 
 @Entity
-@Table(name = "reports")
+@Table(name = "reports", indexes = {
+        @Index(name = "idx_reports_member_created", columnList = "member_id,createdAt"),
+        @Index(name = "idx_reports_member_status", columnList = "member_id,status"),
+        @Index(name = "idx_reports_report_date", columnList = "reportDate")
+})
 public class Report {
 
     @Id
@@ -17,40 +33,39 @@ public class Report {
     @JoinColumn(name = "member_id", nullable = false)
     private Member member;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 50)
     private String reportType;
 
+    @Column(length = 20)
     private String reportDate;
 
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(columnDefinition = "TEXT DEFAULT 'pending'")
+    @Column(nullable = false, length = 50)
     private String status = "pending";
 
-    @Column(columnDefinition = "TEXT")
-    private String reportSummary; // 单份AI总结 (AIrep)
+    @Column(columnDefinition = "LONGTEXT")
+    private String reportSummary;
 
-    @Column(columnDefinition = "TEXT")
-    private String structuredData; // Kimi返回的完整结构化JSON
+    @Column(columnDefinition = "LONGTEXT")
+    private String structuredData;
 
-    @Column(columnDefinition = "TEXT")
-    private String ocrMarkdown; // 百度OCR识别的原始Markdown
+    @Column(columnDefinition = "LONGTEXT")
+    private String ocrMarkdown;
 
     @OneToMany(mappedBy = "report", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ReportImage> images;
 
-    @Column(length = 100)
-    private String hospitalName; // 医院/医疗机构
+    @Column(length = 120)
+    private String hospitalName;
 
     @Column(length = 50)
-    private String department; // 科室
+    private String department;
 
-    @Column(columnDefinition = "TEXT")
-    private String diagnosis; // 诊断/结论
-
-    // Getters and Setters
+    @Column(columnDefinition = "LONGTEXT")
+    private String diagnosis;
 
     public String getHospitalName() {
         return hospitalName;

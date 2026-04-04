@@ -1,11 +1,23 @@
 package shukangbao.ai.database;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import org.hibernate.annotations.CreationTimestamp;
+
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "report_images")
+@Table(name = "report_images", indexes = {
+        @Index(name = "idx_report_images_report_page", columnList = "report_id,pageIndex")
+})
 public class ReportImage {
 
     @Id
@@ -16,17 +28,16 @@ public class ReportImage {
     @JoinColumn(name = "report_id", nullable = false)
     private Report report;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 255)
     private String filePath;
 
-    @Column(columnDefinition = "INTEGER DEFAULT 0")
+    @Column(nullable = false)
     private Integer pageIndex = 0;
 
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;
 
-    // Getters and Setters
     public Long getId() {
         return id;
     }

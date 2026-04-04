@@ -1,13 +1,16 @@
 package shukangbao.ai.airep;
 
+import okhttp3.MediaType;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
-import okhttp3.*;
 import shukangbao.ai.Utils;
+import shukangbao.ai.common.ResourceConfigSupport;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.SocketTimeoutException;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,343 +19,318 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public class DeepSeekClient implements LLMClient {
-	private static String URL; // 大模型的api地址
-	private static String KEY; // 大模型的token
-	private static final int MAX_RETRIES = 3; // 每次请求3次
-	private static final long RETRY_DELAY_MS = 10000;
-	// 做一次完整任务（报告解读或指标提取）所存储的信息
-	// 每次开始新任务即清空历史信息
-	private List<Message> historyMessages = new ArrayList<Message>();
-	private static final Logger LOGGER = Logger.getLogger(DeepSeekClient.class.getName());
-	private static String INIT_ERROR = null;
 
-	static {
-		Properties properties = new Properties();
-		try {
-			InputStream is = DeepSeekClient.class.getResourceAsStream("resources/config.properties");
-			if (is == null) {
-				INIT_ERROR = "找不到 config.properties 文件";
-			} else {
-				properties.load(is);
-				URL = properties.getProperty("DeepSeekUrl");
-				KEY = properties.getProperty("DeepSeekKey");
+    private static final Logger LOGGER = Logger.getLogger(DeepSeekClient.class.getName());
+    private static final String CONFIG_PATH = "shukangbao/ai/airep/resources/config.properties";
+    private static final int MAX_RETRIES = 3;
+    private static final long RETRY_DELAY_MS = 10000;
 
-				if (URL == null || URL.trim().isEmpty()) {
-					INIT_ERROR = "配置文件中缺少 DeepSeekUrl";
-				} else if (KEY == null || KEY.trim().isEmpty()) {
-					INIT_ERROR = "配置文件中缺少 DeepSeekKey";
-				} else {
-					// 验证URL格式
-					try {
-						new java.net.URL(URL);
-					} catch (java.net.MalformedURLException e) {
-						INIT_ERROR = "DeepSeekUrl 格式错误: " + e.getMessage();
-					}
-				}
-			}
-		} catch (IOException e) {
-			INIT_ERROR = "配置文件读取失败: " + e.getMessage();
-		} catch (Exception e) {
-			INIT_ERROR = "配置加载异常: " + e.getMessage();
-		}
-	}
+    private static String url;
+    private static String key;
+    private static String initError;
 
-	public void addMessageToHistory(Message message) {
-		this.historyMessages.add(message);
-	}
+    private final List<Message> historyMessages = new ArrayList<>();
 
-	public List<Message> getHistory() {
-		return new ArrayList<>(this.historyMessages);
-	}
+    static {
+        Properties properties = ResourceConfigSupport.loadProperties(CONFIG_PATH);
+        url = ResourceConfigSupport.resolveSetting(
+                properties,
+                "DeepSeekUrl",
+                "digitalhealth.airep.deepSeekUrl",
+                "DIGITALHEALTH_AIREP_DEEPSEEK_URL",
+                null
+        );
+        key = ResourceConfigSupport.resolveSetting(
+                properties,
+                "DeepSeekKey",
+                "digitalhealth.airep.deepSeekKey",
+                "DIGITALHEALTH_AIREP_DEEPSEEK_KEY",
+                null
+        );
 
-	public void clearHistory() {
-		this.historyMessages.clear();
-	}
+        if (!ResourceConfigSupport.isNotBlank(url)) {
+            initError = "缺少 DeepSeek 解读 URL 配置";
+        } else if (!ResourceConfigSupport.isNotBlank(key)) {
+            initError = "缺少 DeepSeek 解读 Key 配置";
+        } else {
+            try {
+                new java.net.URL(url);
+            } catch (java.net.MalformedURLException e) {
+                initError = "DeepSeek 解读 URL 格式错误: " + e.getMessage();
+            }
+        }
+    }
 
-	public boolean appendRoleMessage(String role, String content) {
-		for (int i = this.historyMessages.size() - 1; i >= 0; i--) {
-			Message msg = this.historyMessages.get(i);
-			if (msg.getRole().equals(role)) {
-				msg.setContent(msg.getContent() + content);
-				return true;
-			}
-		}
-		return false;
-	}
+    public static boolean isReady() {
+        return initError == null;
+    }
 
-	// 使用内部historyMessages构造请求
-	public String sendRequest() {
-		if (INIT_ERROR != null) {
-			return buildResponse("5003", INIT_ERROR);
-		}
+    public static String getInitError() {
+        return initError;
+    }
 
-		if (historyMessages == null || historyMessages.isEmpty()) {
-			return buildResponse("4001", "消息列表为空");
-		}
-		int retryCount = 0;
+    public void addMessageToHistory(Message message) {
+        this.historyMessages.add(message);
+    }
 
-		while (retryCount <= MAX_RETRIES) {
-			try {
-				if (retryCount > 0) {
-					Thread.sleep(RETRY_DELAY_MS);
-				}
-				return executeSingleRequest();
-			} catch (Exception e) {
-				String errorResponse = handleException(e, retryCount);
-				// 不可重试或已达最大重试次数，直接返回
-				if (!shouldRetry(e, retryCount)) {
-					return errorResponse;
-				}
-			}
-			retryCount++;
-		}
+    public List<Message> getHistory() {
+        return new ArrayList<>(this.historyMessages);
+    }
 
-		// 理论上不会到达这里，但作为保险返回通用错误
-		return buildResponse("5000", "所有重试均失败");
-	}
+    public void clearHistory() {
+        this.historyMessages.clear();
+    }
 
-	// 修改为无参方法
-	private String executeSingleRequest() throws Exception {
-		RequestBody requestBody = RequestBodyFactory.DeepSeekRequestBodyJson(this.historyMessages);
-		JSONObject requestBodyJson = requestBody.toJSONObject();
-		String jsonString = requestBodyJson.toString();
-		MediaType JSON = MediaType.parse("application/json; charset=utf-8");
-		okhttp3.RequestBody okHttpBody = okhttp3.RequestBody.create(jsonString, JSON);
+    public boolean appendRoleMessage(String role, String content) {
+        for (int i = this.historyMessages.size() - 1; i >= 0; i--) {
+            Message message = this.historyMessages.get(i);
+            if (message.getRole().equals(role)) {
+                message.setContent(message.getContent() + content);
+                return true;
+            }
+        }
+        return false;
+    }
 
-		Request request = new Request.Builder().url(URL).post(okHttpBody).addHeader("Content-Type", "application/json")
-				.addHeader("Accept", "application/json").addHeader("Authorization", "Bearer " + KEY).build();
+    public String sendRequest() {
+        if (initError != null) {
+            return buildResponse("5003", initError);
+        }
+        if (historyMessages.isEmpty()) {
+            return buildResponse("4001", "消息列表为空");
+        }
 
-		try (Response response = Utils.HTTP_CLIENT.newCall(request).execute()) {
-			int statusCode = response.code();
-			ResponseBody body = response.body();
-			if (body == null) {
-				throw new HttpStatusException(5002);
-			}
-			String responseBody = body.string();
+        int retryCount = 0;
+        while (retryCount <= MAX_RETRIES) {
+            try {
+                if (retryCount > 0) {
+                    Thread.sleep(RETRY_DELAY_MS);
+                }
+                return executeSingleRequest();
+            } catch (Exception e) {
+                String errorResponse = handleException(e);
+                if (!shouldRetry(e, retryCount)) {
+                    return errorResponse;
+                }
+            }
+            retryCount++;
+        }
 
-			if (statusCode == 200) {
-				JSONObject responseJson = new JSONObject(responseBody);
-				if (responseJson.has("choices") && !responseJson.isNull("choices")) {
-					JSONArray choices = responseJson.getJSONArray("choices");
-					if (!choices.isEmpty()) {
-						JSONObject choice = choices.getJSONObject(0);
-						if (choice.has("message") && !choice.isNull("message")) {
-							JSONObject messageObj = choice.getJSONObject("message");
-							String responseContent = messageObj.getString("content");
+        return buildResponse("5000", "所有重试均失败");
+    }
 
-							Message assistantMessage = new Message("assistant", responseContent);
-							this.historyMessages.add(assistantMessage);
-							// 返回成功的ResponseWrapper
-							return buildResponse("0000", responseContent);
-						}
-					}
-				}
-				// API响应格式错误，抛出异常
-				throw new HttpStatusException(5002);
-			} else {
-				// 可重试的HTTP错误、不可重试的HTTP错误，抛出异常
-				throw new HttpStatusException(statusCode);
-			}
-		}
-	}
+    private String executeSingleRequest() throws Exception {
+        RequestBody requestBody = RequestBodyFactory.DeepSeekRequestBodyJson(this.historyMessages);
+        JSONObject requestBodyJson = requestBody.toJSONObject();
+        String jsonString = requestBodyJson.toString();
+        MediaType json = MediaType.parse("application/json; charset=utf-8");
+        okhttp3.RequestBody okHttpBody = okhttp3.RequestBody.create(jsonString, json);
 
-	private String handleException(Exception e, int retryCount) {
-		// 1. 分类：将异常映射为错误码
-		String errorCode = classifyException(e);
+        Request request = new Request.Builder()
+                .url(url)
+                .post(okHttpBody)
+                .addHeader("Content-Type", "application/json")
+                .addHeader("Accept", "application/json")
+                .addHeader("Authorization", "Bearer " + key)
+                .build();
 
-		// 2. 统一处理：生成JSON响应
-		return buildResponse(errorCode, e.getMessage());
-	}
+        try (Response response = Utils.HTTP_CLIENT.newCall(request).execute()) {
+            int statusCode = response.code();
+            ResponseBody body = response.body();
+            if (body == null) {
+                throw new HttpStatusException(5002);
+            }
+            String responseBody = body.string();
 
-	// 异常分类：将异常映射为错误码
-	private String classifyException(Exception e) {
-		if (e instanceof InterruptedException) {
-			Thread.currentThread().interrupt();
-			return "9999";
-		} else if (e instanceof HttpStatusException) {
-			HttpStatusException hse = (HttpStatusException) e;
-			return String.valueOf(hse.getStatusCode());
-		} else if (e instanceof SocketTimeoutException) {
-			return "5004"; // 请求超时错误码
-		} else if (e instanceof IOException) {
-			return "5001";
-		} else if (e instanceof JSONException) {
-			return "4001";
-		} else {
-			return "5000";
-		}
-	}
+            if (statusCode != 200) {
+                throw new HttpStatusException(statusCode);
+            }
 
-	private String buildResponse(String statusCode, String detail) {
-		String baseMsg = ResponseWrapper.STATUS_CODE_MAP.get(statusCode);
-		if (baseMsg == null) {
-			baseMsg = "请求失败，状态码: " + statusCode;
-		}
-		String response;
-		// 成功响应：datail字段为内容
-		if ("0000".equals(statusCode)) {
-			response = new ResponseWrapper("0000", baseMsg, detail).toString();
-		} else {
-			// 错误响应：拼接详细信息
-			String fullMsg = (detail != null && !detail.isEmpty()) ? baseMsg + ": " + detail : baseMsg;
-			response = new ResponseWrapper(statusCode, fullMsg).toString();
-		}
-		// 统一记录日志
-		logResponse(statusCode, response);
-		return response;
-	}
+            JSONObject responseJson = new JSONObject(responseBody);
+            if (!responseJson.has("choices") || responseJson.isNull("choices")) {
+                throw new HttpStatusException(5002);
+            }
 
-	// 重归类：根据错误码判断是否可重试
-	private boolean isRetryableError(String errorCode, int retryCount) {
-		if (retryCount >= MAX_RETRIES) {
-			return false;
-		}
-		// 可重试的错误码
-		return errorCode.equals("429") || errorCode.equals("500") || errorCode.equals("503") || errorCode.equals("5001")
-				|| errorCode.equals("5002") || errorCode.equals("5004") || errorCode.equals("5000");
-	}
+            JSONArray choices = responseJson.getJSONArray("choices");
+            if (choices.isEmpty()) {
+                throw new HttpStatusException(5002);
+            }
 
-	// 统一处理：根据错误码生成JSON响应
+            JSONObject choice = choices.getJSONObject(0);
+            if (!choice.has("message") || choice.isNull("message")) {
+                throw new HttpStatusException(5002);
+            }
 
-	// 记录日志（使用java.util.logging）
-	private void logResponse(String statusCode, String jsonResponse) {
-		try {
-			// 直接记录原始JSON响应（已包含code, msg, data）
-			if ("0000".equals(statusCode)) {
-				// 成功响应使用INFO级别
-				LOGGER.info(jsonResponse);
-			} else {
-				// 根据错误码选择日志级别
-				if (isRetryableError(statusCode, -1)) {
-					// 可重试错误使用WARNING
-					LOGGER.warning(jsonResponse);
-				} else {
-					// 不可重试错误使用SEVERE
-					LOGGER.severe(jsonResponse);
-				}
-			}
-		} catch (Exception e) {
-			// 日志记录失败不影响主流程
-			LOGGER.log(Level.SEVERE, "日志记录失败: " + e.getMessage(), e);
-		}
-	}
-	// 处理异常：分类 -> 重归类 -> 统一处理
+            String responseContent = choice.getJSONObject("message").optString("content", "");
+            if (responseContent.isEmpty()) {
+                throw new HttpStatusException(5002);
+            }
 
-	// 判断是否需要重试
-	private boolean shouldRetry(Exception e, int retryCount) {
-		// 1. 分类：将异常映射为错误码
-		String statusCode = classifyException(e);
+            this.historyMessages.add(new Message("assistant", responseContent));
+            return buildResponse("0000", responseContent);
+        }
+    }
 
-		// 2. 重归类：判断是否可重试
-		return isRetryableError(statusCode, retryCount);
-	}
+    private String handleException(Exception e) {
+        String errorCode = classifyException(e);
+        return buildResponse(errorCode, e.getMessage());
+    }
 
-	// 自定义异常类，用于传递HTTP状态码
-	private static class HttpStatusException extends Exception {
-		private final int statusCode;
+    private String classifyException(Exception e) {
+        if (e instanceof InterruptedException) {
+            Thread.currentThread().interrupt();
+            return "9999";
+        }
+        if (e instanceof HttpStatusException httpStatusException) {
+            return String.valueOf(httpStatusException.getStatusCode());
+        }
+        if (e instanceof SocketTimeoutException) {
+            return "5004";
+        }
+        if (e instanceof IOException) {
+            return "5001";
+        }
+        if (e instanceof JSONException) {
+            return "4001";
+        }
+        return "5000";
+    }
 
-		public HttpStatusException(int statusCode) {
-			super("HTTP错误: " + statusCode);
-			this.statusCode = statusCode;
-		}
+    private String buildResponse(String statusCode, String detail) {
+        String baseMsg = ResponseWrapper.STATUS_CODE_MAP.get(statusCode);
+        if (baseMsg == null) {
+            baseMsg = "请求失败，状态码: " + statusCode;
+        }
 
-		public int getStatusCode() {
-			return statusCode;
-		}
-	}
+        String response;
+        if ("0000".equals(statusCode)) {
+            response = new ResponseWrapper("0000", baseMsg, detail).toString();
+        } else {
+            String fullMsg = (detail != null && !detail.isEmpty()) ? baseMsg + ": " + detail : baseMsg;
+            response = new ResponseWrapper(statusCode, fullMsg).toString();
+        }
+        logResponse(statusCode, response);
+        return response;
+    }
 
-	@Override
-	public JSONObject reportInterpret(JSONObject jsonReport, String reportType) {
-		try {
-			if (jsonReport == null) {
-				return new JSONObject(buildResponse("4001", "输入报告为null"));
-			}
-			if (reportType == null || reportType.trim().isEmpty()) {
-				return new JSONObject(buildResponse("4001", "报告类型为空"));
-			}
+    private boolean isRetryableError(String errorCode, int retryCount) {
+        if (retryCount >= MAX_RETRIES) {
+            return false;
+        }
+        return errorCode.equals("429")
+                || errorCode.equals("500")
+                || errorCode.equals("503")
+                || errorCode.equals("5001")
+                || errorCode.equals("5002")
+                || errorCode.equals("5004")
+                || errorCode.equals("5000");
+    }
 
-			String jsonContent = jsonReport.toString();
-			this.historyMessages.clear();
+    private void logResponse(String statusCode, String jsonResponse) {
+        try {
+            if ("0000".equals(statusCode)) {
+                LOGGER.info(jsonResponse);
+            } else if (isRetryableError(statusCode, -1)) {
+                LOGGER.warning(jsonResponse);
+            } else {
+                LOGGER.severe(jsonResponse);
+            }
+        } catch (Exception e) {
+            LOGGER.log(Level.SEVERE, "记录响应日志失败: " + e.getMessage(), e);
+        }
+    }
 
-			String generateSystemPrompt = Prompt.generateSystemPrompt;
-			if (generateSystemPrompt == null)
-				return new JSONObject(buildResponse("4001", "未找到解读系统提示词:"));
-			Message systemMessage = new Message("system", generateSystemPrompt);
-			this.historyMessages.add(systemMessage);
+    private boolean shouldRetry(Exception e, int retryCount) {
+        String statusCode = classifyException(e);
+        return isRetryableError(statusCode, retryCount);
+    }
 
-			String template = Prompt.templateHashMap.get(reportType);
-			if (template == null) {
-				return new JSONObject(buildResponse("4001", "未找到报告类型: " + reportType));
-			}
+    @Override
+    public JSONObject reportInterpret(JSONObject jsonReport, String reportType) {
+        try {
+            if (jsonReport == null) {
+                return new JSONObject(buildResponse("4001", "输入报告为空"));
+            }
+            if (reportType == null || reportType.trim().isEmpty()) {
+                return new JSONObject(buildResponse("4001", "报告类型为空"));
+            }
 
-			String structure = Prompt.structureHashMap.get(reportType);
-			if (structure == null) {
-				return new JSONObject(buildResponse("4001", "未找到报告结构: " + reportType));
-			}
+            this.historyMessages.clear();
+            String generateSystemPrompt = Prompt.generateSystemPrompt;
+            if (generateSystemPrompt == null) {
+                return new JSONObject(buildResponse("4001", "未找到解读系统提示词"));
+            }
 
-			String prompt = Prompt.generatePrompt;
-			if (prompt == null) {
-				return new JSONObject(buildResponse("4001", "解读提示词为空"));
-			}
+            String template = Prompt.templateHashMap.get(reportType);
+            if (template == null) {
+                return new JSONObject(buildResponse("4001", "未找到报告类型模板: " + reportType));
+            }
 
-			Message userMessage = new Message("user", "医疗报告信息:" + jsonContent + "\n" + "Json式解读范式与要求:" + template + "\n"
-					+ "解读内容要求：" + prompt + "\n" + "输出json结构（严格遵守）：" + structure);
-			this.historyMessages.add(userMessage);
+            String structure = Prompt.structureHashMap.get(reportType);
+            if (structure == null) {
+                return new JSONObject(buildResponse("4001", "未找到报告结构模板: " + reportType));
+            }
 
-			return new JSONObject(sendRequest());
-		} catch (org.json.JSONException e) {
-			return new JSONObject(buildResponse("4001", "JSON解析失败: " + e.getMessage()));
-		} catch (Exception e) {
-			return new JSONObject(buildResponse("5000", "reportInterpret执行失败: " + e.getMessage()));
-		}
-	}
+            String prompt = Prompt.generatePrompt;
+            if (prompt == null) {
+                return new JSONObject(buildResponse("4001", "解读提示词为空"));
+            }
 
-	@Override
-	public JSONObject indicatorExtract(JSONObject jsonReport) {
-		try {
-			if (jsonReport == null) {
-				return new JSONObject(buildResponse("4001", "输入报告为null"));
-			}
-			String jsonContent = jsonReport.toString();
-			this.historyMessages.clear();
-			String indicatorSystemPrompt = Prompt.indicatorSystemPrompt;
-			if (indicatorSystemPrompt == null)
-				return new JSONObject(buildResponse("4001", "未找到指标提取系统提示词:"));
-			Message systemMessage = new Message("system", indicatorSystemPrompt);
-			this.historyMessages.add(systemMessage);
+            this.historyMessages.add(new Message("system", generateSystemPrompt));
+            String userContent = "医疗报告信息:" + jsonReport.toString()
+                    + "\nJson式解读范式与要求:" + template
+                    + "\n解读内容要求:" + prompt
+                    + "\n输出json结构（严格遵守）:" + structure;
+            this.historyMessages.add(new Message("user", userContent));
 
-			String extractOutline = Prompt.extractOutline;
-			String extractOutput = Prompt.extractOutput;
+            return new JSONObject(sendRequest());
+        } catch (Exception e) {
+            return new JSONObject(buildResponse("5000", "reportInterpret 执行失败: " + e.getMessage()));
+        }
+    }
 
-			if (extractOutline == null || extractOutput == null) {
-				return new JSONObject(buildResponse("4001", "提取大纲或输出格式为空"));
-			}
+    @Override
+    public JSONObject indicatorExtract(JSONObject jsonReport) {
+        try {
+            if (jsonReport == null) {
+                return new JSONObject(buildResponse("4001", "输入报告为空"));
+            }
 
-			Message userMessage = new Message("user", "医疗报告信息：" + jsonContent + "\n" + "提取指标大纲：" + extractOutline + "\n"
-					+ "提取规则:" + Prompt.indicatorPrompt + "\n" + "输出json结构（严格遵守）:" + extractOutput);
-			this.historyMessages.add(userMessage);
+            this.historyMessages.clear();
+            String indicatorSystemPrompt = Prompt.indicatorSystemPrompt;
+            if (indicatorSystemPrompt == null) {
+                return new JSONObject(buildResponse("4001", "未找到指标提取系统提示词"));
+            }
 
-			return new JSONObject(sendRequest());
-		} catch (org.json.JSONException e) {
-			return new JSONObject(buildResponse("4001", "响应解析失败: " + e.getMessage()));
-		} catch (Exception e) {
-			return new JSONObject(buildResponse("5000", "执行失败: " + e.getMessage()));
-		}
-	}
+            String extractOutline = Prompt.extractOutline;
+            String extractOutput = Prompt.extractOutput;
+            if (extractOutline == null || extractOutput == null) {
+                return new JSONObject(buildResponse("4001", "提取大纲或输出格式为空"));
+            }
 
-	public static void main(String[] args) {
-		List<Message> messages = new ArrayList<Message>();
-		messages.add(new Message("user", "请对比C++和Java,返回json"));
+            this.historyMessages.add(new Message("system", indicatorSystemPrompt));
+            String userContent = "医疗报告信息:" + jsonReport.toString()
+                    + "\n提取指标大纲:" + extractOutline
+                    + "\n提取规则:" + Prompt.indicatorPrompt
+                    + "\n输出json结构（严格遵守）:" + extractOutput;
+            this.historyMessages.add(new Message("user", userContent));
 
-		LLMClient client = new DeepSeekClient();
+            return new JSONObject(sendRequest());
+        } catch (Exception e) {
+            return new JSONObject(buildResponse("5000", "indicatorExtract 执行失败: " + e.getMessage()));
+        }
+    }
 
-		// 先添加消息到历史
-		for (Message message : messages) {
-			((DeepSeekClient) client).addMessageToHistory(message);
-		}
+    private static class HttpStatusException extends Exception {
+        private final int statusCode;
 
-		// 然后直接发送请求
-		String res = ((DeepSeekClient) client).sendRequest();
-		System.out.println(res);
-	}
+        private HttpStatusException(int statusCode) {
+            super("HTTP 错误: " + statusCode);
+            this.statusCode = statusCode;
+        }
+
+        public int getStatusCode() {
+            return statusCode;
+        }
+    }
 }

@@ -7,115 +7,103 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Properties;
+import java.util.logging.Logger;
 
 import shukangbao.ai.ReportType;
 import shukangbao.ai.Utils;
 
 public class Prompt {
 
-	public static String generateSystemPrompt; // 系统提示词
-	public static String generatePrompt; // 系统提示词
-	public static String indicatorSystemPrompt; // 指标提示词
-	public static String indicatorPrompt; // 指标提示词
-	public static String extractOutline; // 指标提取模板
-	public static String extractOutput; // 指标提取模板
-	
-	// AI解读模板：key=报告类型，value=报告模板 in Json
-	public static HashMap<String, String> structureHashMap = new HashMap<>();
-	
-	// AI模板提示词：key=报告类型，value=报告模板提示词 in Json
-	public static HashMap<String, String> templateHashMap = new HashMap<>();
+    private static final Logger LOGGER = Logger.getLogger(Prompt.class.getName());
 
-	static {
-		loadSystemPrompts();
-		loadIndicatorPrompts();
-		for (String reportType: ReportType.reportTypeList) {
-			loadReportPrompts(reportType);
-		}
-	}
+    public static String generateSystemPrompt;
+    public static String generatePrompt;
+    public static String indicatorSystemPrompt;
+    public static String indicatorPrompt;
+    public static String extractOutline;
+    public static String extractOutput;
 
-	/**
-	 * 加载系统提示词
-	 */
-	private static void loadSystemPrompts() {
-		try {
-			Properties properties = new Properties();
-			InputStream is = Prompt.class.getResourceAsStream("resources/prompts.properties");
-			properties.load(is);
-			generateSystemPrompt = properties.getProperty("generateSystemPrompt");
-			generatePrompt = properties.getProperty("generatePrompt");
-			indicatorSystemPrompt = properties.getProperty("indicatorSystemPrompt");
+    public static HashMap<String, String> structureHashMap = new HashMap<>();
+    public static HashMap<String, String> templateHashMap = new HashMap<>();
+
+    static {
+        loadSystemPrompts();
+        loadIndicatorPrompts();
+        for (String reportType : ReportType.reportTypeList) {
+            loadReportPrompts(reportType);
+        }
+    }
+
+    private static void loadSystemPrompts() {
+        try {
+            Properties properties = new Properties();
+            try (InputStream is = Prompt.class.getResourceAsStream("resources/prompts.properties")) {
+                properties.load(is);
+            }
+            generateSystemPrompt = properties.getProperty("generateSystemPrompt");
+            generatePrompt = properties.getProperty("generatePrompt");
+            indicatorSystemPrompt = properties.getProperty("indicatorSystemPrompt");
             indicatorPrompt = properties.getProperty("indicatorPrompt");
-			is.close();
-		} catch (IOException e) {
-			throw new RuntimeException(e);
-		}
-	}
-	
-	private static void loadIndicatorPrompts() {
-		try {
-			InputStream is1 = Prompt.class.getResourceAsStream("resources/indicators/extractOutline.json");
-			extractOutline = inputStreamToString(is1);
-			is1.close();
-			InputStream is2 = Prompt.class.getResourceAsStream("resources/indicators/extractOutput.json");
-			extractOutput = inputStreamToString(is2);
-			is2.close();
-		} catch (IOException e) {
-			throw new RuntimeException(e);
-		}
-	}
+        } catch (IOException e) {
+            throw new RuntimeException("加载系统提示词失败", e);
+        }
+    }
 
-	/**
-	 * 加载每种报告的提示词
-	 */
-	private static void loadReportPrompts(String reportType) {
-		try {
-			String pinyin = ReportType.getReportTypePinyin.get(reportType);
-			
-			InputStream isS = Prompt.class.getResourceAsStream("resources/structures/"+ pinyin + ".json");
-			structureHashMap.put(reportType, inputStreamToString(isS));
-			isS.close();
-			
-			InputStream isT = Prompt.class.getResourceAsStream("resources/templates/" + pinyin + ".json");
-			templateHashMap.put(reportType, inputStreamToString(isT));
-			isT.close();
-		} catch (IOException e) {
-			throw new RuntimeException(e);
-		}
-	}
-	
-	private static String inputStreamToString(InputStream is) throws IOException {
+    private static void loadIndicatorPrompts() {
+        try (InputStream outlineStream = Prompt.class.getResourceAsStream("resources/indicators/extractOutline.json");
+             InputStream outputStream = Prompt.class.getResourceAsStream("resources/indicators/extractOutput.json")) {
+            extractOutline = inputStreamToString(outlineStream);
+            extractOutput = inputStreamToString(outputStream);
+        } catch (IOException e) {
+            throw new RuntimeException("加载指标提取模板失败", e);
+        }
+    }
+
+    private static void loadReportPrompts(String reportType) {
+        try {
+            String pinyin = ReportType.getReportTypePinyin.get(reportType);
+            try (InputStream structureStream =
+                         Prompt.class.getResourceAsStream("resources/structures/" + pinyin + ".json");
+                 InputStream templateStream =
+                         Prompt.class.getResourceAsStream("resources/templates/" + pinyin + ".json")) {
+                structureHashMap.put(reportType, inputStreamToString(structureStream));
+                templateHashMap.put(reportType, inputStreamToString(templateStream));
+            }
+        } catch (IOException e) {
+            throw new RuntimeException("加载报告模板失败: " + reportType, e);
+        }
+    }
+
+    private static String inputStreamToString(InputStream is) throws IOException {
         StringBuilder sb = new StringBuilder();
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
-                sb.append(line).append("\n"); // Append newline if needed
+                sb.append(line).append("\n");
             }
         }
         return sb.toString();
     }
-	
 
-
-	public static void main(String[] args) {
-		System.out.println(Prompt.generateSystemPrompt);
-		System.out.println(Utils.asterisks());
-		System.out.println(Prompt.generatePrompt);
-		System.out.println(Utils.asterisks());
-		System.out.println(Prompt.indicatorSystemPrompt);
-		System.out.println(Utils.asterisks());
-		System.out.println(Prompt.indicatorPrompt);
-		System.out.println(Utils.asterisks());
-		System.out.println(Prompt.extractOutline);
-		System.out.println(Utils.asterisks());
-		System.out.println(Prompt.extractOutput);
-		for (String type: ReportType.reportTypeList) {
-			System.out.println(Utils.asterisks());
-			System.out.println(type + "模板");
-			System.out.println(structureHashMap.get(type));
-			System.out.println(Utils.asterisks());
-			System.out.println(type + "提示词");
-			System.out.println(templateHashMap.get(type));
-		}
-	}
+    public static void main(String[] args) {
+        LOGGER.info(generateSystemPrompt);
+        LOGGER.info(Utils.asterisks());
+        LOGGER.info(generatePrompt);
+        LOGGER.info(Utils.asterisks());
+        LOGGER.info(indicatorSystemPrompt);
+        LOGGER.info(Utils.asterisks());
+        LOGGER.info(indicatorPrompt);
+        LOGGER.info(Utils.asterisks());
+        LOGGER.info(extractOutline);
+        LOGGER.info(Utils.asterisks());
+        LOGGER.info(extractOutput);
+        for (String type : ReportType.reportTypeList) {
+            LOGGER.info(Utils.asterisks());
+            LOGGER.info(type + "模板");
+            LOGGER.info(structureHashMap.get(type));
+            LOGGER.info(Utils.asterisks());
+            LOGGER.info(type + "提示词");
+            LOGGER.info(templateHashMap.get(type));
+        }
+    }
 }

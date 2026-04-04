@@ -1,12 +1,16 @@
 package shukangbao.ai;
 
-import java.util.Scanner;
-import java.util.concurrent.TimeUnit;
-
 import okhttp3.OkHttpClient;
 
+import java.util.Scanner;
+import java.util.concurrent.TimeUnit;
+import java.util.logging.Logger;
+
 public class Utils {
-	// 整个AI功能只使用一个HTTP_CLIENT	
+
+    private static final Logger LOGGER = Logger.getLogger(Utils.class.getName());
+
+    // 整个 AI 能力复用同一个 HTTP 客户端
     public static final OkHttpClient HTTP_CLIENT = new OkHttpClient.Builder()
             .connectTimeout(280, TimeUnit.SECONDS)
             .readTimeout(280, TimeUnit.SECONDS)
@@ -14,37 +18,37 @@ public class Utils {
             .callTimeout(280, TimeUnit.SECONDS)
             .build();
 
-	public static String scanReportType() {
-		Scanner scanner = new Scanner(System.in);
-		StringBuilder sb = new StringBuilder("请选择报告类型编号：");
-		for (int i = 0; i < ReportType.reportTypeList.length; i++) {
-			sb.append("(" + i + ")" + ReportType.reportTypeList[i] + "、");
-		}
-		sb.deleteCharAt(sb.length() - 1);
-		System.out.println(sb.toString());
+    public static String scanReportType() {
+        Scanner scanner = new Scanner(System.in);
+        StringBuilder builder = new StringBuilder("请选择报告类型编号: ");
+        for (int index = 0; index < ReportType.reportTypeList.length; index++) {
+            builder.append("(").append(index).append(")").append(ReportType.reportTypeList[index]).append("、");
+        }
+        builder.deleteCharAt(builder.length() - 1);
+        LOGGER.info(builder::toString);
 
-		int reportTypeId = scanner.nextInt();
-		String reportType = ReportType.reportTypeList[reportTypeId];
-		scanner.close();
-		return reportType;
-	}
+        int reportTypeId = scanner.nextInt();
+        String reportType = ReportType.reportTypeList[reportTypeId];
+        scanner.close();
+        return reportType;
+    }
 
-	public static String asterisks() {
-		return asterisks(200);
-	}
+    public static String asterisks() {
+        return asterisks(200);
+    }
 
-	public static String asterisks(int n) {
-		StringBuffer sb = new StringBuffer();
-		for (int i = 0; i < n; i++)
-			sb.append("*");
-		return sb.toString();
-	}
+    public static String asterisks(int count) {
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < count; i++) {
+            builder.append("*");
+        }
+        return builder.toString();
+    }
 
-	public static void main(String[] args) {
-		while (true) {
-			String rt = Utils.scanReportType();
-			System.out.println(rt);
-		}
-
-	}
+    public static void main(String[] args) {
+        while (true) {
+            String reportType = Utils.scanReportType();
+            LOGGER.info(reportType);
+        }
+    }
 }

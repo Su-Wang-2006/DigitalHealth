@@ -2,10 +2,14 @@ package shukangbao.ai.database;
 
 import org.json.JSONObject;
 
+import java.util.logging.Logger;
+
 /**
- * 报告关键字段提取工具类
+ * 报告关键信息提取工具类。
  */
 public class ReportExtractor {
+
+    private static final Logger LOGGER = Logger.getLogger(ReportExtractor.class.getName());
 
     public static class ReportSummary {
         public String hospital;
@@ -20,7 +24,7 @@ public class ReportExtractor {
     }
 
     /**
-     * 从结构化JSON中提取关键信息
+     * 从结构化 JSON 中提取医院、科室和诊断信息。
      */
     public static ReportSummary extract(String jsonStr, String reportType) {
         String hospital = "";
@@ -30,19 +34,17 @@ public class ReportExtractor {
         try {
             JSONObject json = new JSONObject(jsonStr);
             JSONObject baseInfo = json.optJSONObject("基础信息");
-            if (baseInfo == null)
+            if (baseInfo == null) {
                 baseInfo = new JSONObject();
+            }
 
-            // 1. 提取医院 (不同模板字段名不同)
             hospital = baseInfo.optString("医院",
                     baseInfo.optString("医疗机构",
                             baseInfo.optString("医院机构",
                                     baseInfo.optString("体检机构", ""))));
 
-            // 2. 提取科室
             department = baseInfo.optString("科室", "");
 
-            // 3. 提取诊断/结论
             if ("检查报告".equals(reportType)) {
                 diagnosis = json.optString("检查结论", json.optString("检查所见", ""));
             } else if ("门诊报告".equals(reportType)) {
@@ -53,13 +55,10 @@ public class ReportExtractor {
             } else if ("体检报告".equals(reportType)) {
                 diagnosis = json.optString("总检结论", "");
             } else {
-                // 检验报告等通常没有单一诊断，留空
                 diagnosis = "";
             }
-
         } catch (Exception e) {
-            // 解析失败时返回空字符串，不影响主流程
-            System.err.println("Failed to extract report summary: " + e.getMessage());
+            LOGGER.warning("Failed to extract report summary: " + e.getMessage());
         }
 
         return new ReportSummary(hospital, department, diagnosis);

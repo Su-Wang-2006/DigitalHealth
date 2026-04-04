@@ -1,95 +1,151 @@
 package shukangbao.ai.ocr;
 
-import java.io.*;
+import shukangbao.ai.ReportType;
+import shukangbao.ai.common.ResourceConfigSupport;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Properties;
-import org.json.JSONObject;
-
-import shukangbao.ai.ReportType;
-
-import java.util.logging.*;
+import java.util.logging.Logger;
 
 public class ConfigManager {
-	private static final Logger logger = MedicalReportProcessor.outPutLogger;
-	
-    // ################ 基础配置 ################
+
+    private static final Logger LOGGER = MedicalReportProcessor.outPutLogger;
+    private static final String CONFIG_PATH = "shukangbao/ai/ocr/resources/Config.properties";
+    private static final String TEMPLATE_BASE_PATH = "shukangbao/ai/ocr/resources/templates/";
+
     public static String BAIDU_OCR_ACCESSTOKEN;
     public static String BAIDU_OCR_QUERYTOKEN;
     public static String KIMI_API_URL;
     public static String KIMI_API_KEY;
     public static String KIMI_MODEL;
-    
-    // ################ 提示词 ################
+
     public static String SYSTEM_PROMPT;
     public static String USER_PROMPT;
-    
-    // ################ 模板 ################
+
     public static HashMap<String, String> TEMPLATES = new HashMap<>();
-    
+
+    private static String initError;
+
     static {
         loadBaseConfig();
         loadPrompts();
         loadTemplates();
+        validate();
+    }
+
+    private ConfigManager() {
+    }
+
+    public static boolean isReady() {
+        return initError == null;
+    }
+
+    public static String getInitError() {
+        return initError;
     }
 
     private static void loadBaseConfig() {
-        try (InputStream is = getResourceStream("shukangbao/ai/ocr/resources/config.properties")) {
-            Properties props = new Properties();
-            props.load(is);
-            
-            BAIDU_OCR_ACCESSTOKEN = props.getProperty("baidu.ocr.accesstoken");
-            BAIDU_OCR_QUERYTOKEN = props.getProperty("baidu.ocr.querytoken");
-            KIMI_API_URL = props.getProperty("kimi.api.url");
-            KIMI_API_KEY = props.getProperty("kimi.api.key");
-            KIMI_MODEL = props.getProperty("kimi.model");
-        } catch (Exception e) {
-            logger.warning("ERROR CODE 5204: " + ResponseWrapper.STATUS_CODE_MAP.get("5204"));
-        }
+        Properties props = ResourceConfigSupport.loadProperties(CONFIG_PATH);
+
+        BAIDU_OCR_ACCESSTOKEN = ResourceConfigSupport.resolveSetting(
+                props,
+                "baidu.ocr.accesstoken",
+                "digitalhealth.ocr.baiduAccessToken",
+                "DIGITALHEALTH_OCR_BAIDU_ACCESS_TOKEN",
+                null
+        );
+        BAIDU_OCR_QUERYTOKEN = ResourceConfigSupport.resolveSetting(
+                props,
+                "baidu.ocr.querytoken",
+                "digitalhealth.ocr.baiduQueryToken",
+                "DIGITALHEALTH_OCR_BAIDU_QUERY_TOKEN",
+                null
+        );
+        KIMI_API_URL = ResourceConfigSupport.resolveSetting(
+                props,
+                "kimi.api.url",
+                "digitalhealth.ocr.kimiApiUrl",
+                "DIGITALHEALTH_OCR_KIMI_API_URL",
+                "https://api.moonshot.cn/v1/chat/completions"
+        );
+        KIMI_API_KEY = ResourceConfigSupport.resolveSetting(
+                props,
+                "kimi.api.key",
+                "digitalhealth.ocr.kimiApiKey",
+                "DIGITALHEALTH_OCR_KIMI_API_KEY",
+                null
+        );
+        KIMI_MODEL = ResourceConfigSupport.resolveSetting(
+                props,
+                "kimi.model",
+                "digitalhealth.ocr.kimiModel",
+                "DIGITALHEALTH_OCR_KIMI_MODEL",
+                "moonshot-v1-32k"
+        );
     }
 
     private static void loadPrompts() {
-        try (InputStream is = getResourceStream("shukangbao/ai/ocr/resources/config.properties")) {
-            Properties props = new Properties();
-            props.load(is);
-            
-            SYSTEM_PROMPT = decodeUnicode(props.getProperty("system.prompt"));
-            USER_PROMPT = decodeUnicode(props.getProperty("user.prompt"));
-        } catch (IOException e) {
-        		logger.warning("ERROR CODE 5205: " + ResponseWrapper.STATUS_CODE_MAP.get("5205"));
-        }
+        Properties props = ResourceConfigSupport.loadProperties(CONFIG_PATH);
+        SYSTEM_PROMPT = props.getProperty("system.prompt");
+        USER_PROMPT = props.getProperty("user.prompt");
     }
 
     private static void loadTemplates() {
-        String[] reportTypes = ReportType.reportTypeList;
-        
-        for (String type : reportTypes) {
-            String path = "shukangbao/ai/ocr/resources/templates/" + type + ".json";
+        for (String type : ReportType.reportTypeList) {
+            String path = TEMPLATE_BASE_PATH + type + ".json";
             try (InputStream is = getResourceStream(path)) {
+                if (is == null) {
+                    continue;
+                }
                 String content = inputStreamToString(is);
                 TEMPLATES.put(type, content);
-            } catch (Exception e) {
-            		logger.warning("ERROR CODE 5201: " + ResponseWrapper.STATUS_CODE_MAP.get("5201"));
+            } catch (Exception exception) {
+                LOGGER.warning("加载 OCR 模板失败: " + path);
             }
         }
     }
 
-    // 辅助方法：处理Unicode转义字符
-    private static String decodeUnicode(String str) {
-        try {
-            return new JSONObject().put("k", str).toString()
-                     .replaceAll("^\\{\"k\":\"|\"}$", "")
-                     .replace("\\\"", "\"");
-        } catch (Exception e) {
-            return str;
+    private static void validate() {
+        if (!ResourceConfigSupport.isNotBlank(BAIDU_OCR_ACCESSTOKEN)) {
+            initError = "缺少百度 OCR access token 配置";
+            return;
         }
+        if (!ResourceConfigSupport.isNotBlank(BAIDU_OCR_QUERYTOKEN)) {
+            initError = "缺少百度 OCR query token 配置";
+            return;
+        }
+        if (!ResourceConfigSupport.isNotBlank(KIMI_API_URL)) {
+            initError = "缺少 OCR Kimi API URL 配置";
+            return;
+        }
+        if (!ResourceConfigSupport.isNotBlank(KIMI_API_KEY)) {
+            initError = "缺少 OCR Kimi API Key 配置";
+            return;
+        }
+        if (!ResourceConfigSupport.isNotBlank(SYSTEM_PROMPT) || !ResourceConfigSupport.isNotBlank(USER_PROMPT)) {
+            initError = "OCR 提示词未完整加载";
+            return;
+        }
+        if (TEMPLATES.isEmpty()) {
+            initError = "OCR 模板未加载成功";
+            return;
+        }
+        LOGGER.info("[ConfigManager] OCR 配置加载成功, templates=" + TEMPLATES.size());
+    }
+
+    public static boolean hasTemplate(String reportType) {
+        return ResourceConfigSupport.isNotBlank(TEMPLATES.get(reportType));
     }
 
     private static InputStream getResourceStream(String path) {
-        InputStream is = ConfigManager.class.getClassLoader()
-                         .getResourceAsStream(path);
+        InputStream is = ResourceConfigSupport.open(path);
         if (is == null) {
-        		logger.warning(ResponseWrapper.STATUS_CODE_MAP.get("5206") + ": " + path);
+            LOGGER.warning(ResponseWrapper.STATUS_CODE_MAP.get("5206") + ": " + path);
         }
         return is;
     }
@@ -97,7 +153,7 @@ public class ConfigManager {
     private static String inputStreamToString(InputStream is) throws IOException {
         StringBuilder sb = new StringBuilder();
         try (BufferedReader reader = new BufferedReader(
-            new InputStreamReader(is, StandardCharsets.UTF_8))) {
+                new InputStreamReader(is, StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 sb.append(line).append("\n");

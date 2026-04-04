@@ -2,36 +2,74 @@ package shukangbao.ai;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import shukangbao.ai.auth.AuthInterceptor;
+
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Arrays;
 
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
 
+    private final AuthInterceptor authInterceptor;
+
     @Value("${storage.base-path:}")
     private String storagePath;
 
+    @Value("${app.cors.allowed-origin-patterns:http://localhost:*,http://127.0.0.1:*,http://10.0.2.2:*}")
+    private String corsAllowedOriginPatterns;
+
+    public WebConfig(AuthInterceptor authInterceptor) {
+        this.authInterceptor = authInterceptor;
+    }
+
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        // 确定实际存储路径
-        String actualStoragePath;
+        Path storageDirectory;
         if (storagePath == null || storagePath.trim().isEmpty()) {
-            // 如果没有配置，使用项目根目录下的 data/storage
-            String userDir = System.getProperty("user.dir");
-            actualStoragePath = "file:" + userDir + "/data/storage/";
+            storageDirectory = Paths.get(System.getProperty("user.dir"), "data", "storage");
         } else {
-            // 使用配置的路径
-            actualStoragePath = "file:" + storagePath + "/";
+            storageDirectory = Paths.get(storagePath);
         }
 
-        // 确保路径以斜杠结尾
+        String actualStoragePath = storageDirectory.toAbsolutePath().normalize().toUri().toString();
         if (!actualStoragePath.endsWith("/")) {
-            actualStoragePath += "/";
+            actualStoragePath = actualStoragePath + "/";
         }
 
-        // 将 URL 路径 /storage/** 映射到本地磁盘路径
         registry.addResourceHandler("/storage/**")
                 .addResourceLocations(actualStoragePath)
-                .setCachePeriod(3600); // 缓存1小时
+                .setCachePeriod(3600);
+    }
+
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(authInterceptor)
+                .addPathPatterns(
+                        "/api/members/**",
+                        "/api/upload/**",
+                        "/api/metrics/**",
+                        "/api/health/**"
+                );
+    }
+
+    @Override
+    public void addCorsMappings(CorsRegistry registry) {
+        String[] allowedPatterns = corsAllowedOriginPatterns == null
+                ? new String[0]
+                : Arrays.stream(corsAllowedOriginPatterns.split(","))
+                .map(String::trim)
+                .filter(value -> !value.isEmpty())
+                .toArray(String[]::new);
+
+        registry.addMapping("/**")
+                .allowedOriginPatterns(allowedPatterns)
+                .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+                .allowedHeaders("*")
+                .maxAge(3600);
     }
 }

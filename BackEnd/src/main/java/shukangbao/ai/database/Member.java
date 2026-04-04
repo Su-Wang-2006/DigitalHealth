@@ -1,14 +1,27 @@
 package shukangbao.ai.database;
 
-import shukangbao.ai.database.User;
-
-import jakarta.persistence.*;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
 import org.hibernate.annotations.CreationTimestamp;
+
 import java.time.LocalDateTime;
 import java.util.List;
 
 @Entity
-@Table(name = "members")
+@Table(name = "members", indexes = {
+        @Index(name = "idx_members_account", columnList = "account_id"),
+        @Index(name = "idx_members_account_name", columnList = "account_id,name")
+})
 public class Member {
 
     @Id
@@ -19,12 +32,20 @@ public class Member {
     @JoinColumn(name = "account_id", nullable = false)
     private User account;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 50)
     private String name;
 
+    @Column(length = 30)
     private String relation;
+
+    @Column(length = 20)
     private String birthDate;
+
+    @Column(length = 10)
     private String gender;
+
+    @Column(length = 255)
+    private String avatarPath;
 
     @CreationTimestamp
     @Column(updatable = false)
@@ -36,7 +57,6 @@ public class Member {
     @OneToMany(mappedBy = "member", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrganType> organTypes;
 
-    // Getters and Setters
     public Long getId() {
         return id;
     }
@@ -83,6 +103,14 @@ public class Member {
 
     public void setGender(String gender) {
         this.gender = gender;
+    }
+
+    public String getAvatarPath() {
+        return avatarPath;
+    }
+
+    public void setAvatarPath(String avatarPath) {
+        this.avatarPath = avatarPath;
     }
 
     public LocalDateTime getCreatedAt() {

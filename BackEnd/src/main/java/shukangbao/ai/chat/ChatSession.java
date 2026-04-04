@@ -2,83 +2,109 @@ package shukangbao.ai.chat;
 
 import shukangbao.ai.rag.VectorRAG;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Iterator;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
-/**
- * 内存级会话管理器
- *
- * 按 sessionId 管理 KimiChatClient 实例，支持多轮对话。
- * 预留 RAG provider 接口，后期接入 VectorRAG。
- */
 public class ChatSession {
 
     private static final Logger LOGGER = Logger.getLogger(ChatSession.class.getName());
+    private static final Duration MAX_IDLE_DURATION = Duration.ofMinutes(30);
+    private static final int MAX_SESSION_COUNT = 200;
 
-    /**
-     * 会话池：sessionId → KimiChatClient
-     */
-    private static final ConcurrentHashMap<String, KimiChatClient> SESSION_MAP = new ConcurrentHashMap<>();
-
-    /**
-     * RAG provider（预留，默认 null）
-     */
+    private static final ConcurrentHashMap<String, SessionHolder> SESSION_MAP = new ConcurrentHashMap<>();
     private static VectorRAG ragProvider = null;
 
-    /**
-     * 获取或创建会话
-     */
     public static KimiChatClient getOrCreate(String sessionId) {
-        return SESSION_MAP.computeIfAbsent(sessionId, id -> {
-            LOGGER.info("[ChatSession] 创建新会话: " + id);
-            return new KimiChatClient();
+        cleanupExpiredSessions();
+        SessionHolder holder = SESSION_MAP.compute(sessionId, (id, existing) -> {
+            if (existing == null) {
+                LOGGER.info("[ChatSession] 创建新会话: " + id);
+                return new SessionHolder(new KimiChatClient());
+            }
+            existing.touch();
+            return existing;
         });
+        trimOversizedPool();
+        return holder.client;
     }
 
-    /**
-     * 销毁指定会话
-     */
     public static void destroy(String sessionId) {
-        KimiChatClient removed = SESSION_MAP.remove(sessionId);
+        SessionHolder removed = SESSION_MAP.remove(sessionId);
         if (removed != null) {
             LOGGER.info("[ChatSession] 销毁会话: " + sessionId);
         }
     }
 
-    /**
-     * 获取当前活跃会话数
-     */
     public static int activeCount() {
+        cleanupExpiredSessions();
         return SESSION_MAP.size();
     }
 
-    /**
-     * 清空所有会话
-     */
     public static void clearAll() {
         SESSION_MAP.clear();
         LOGGER.info("[ChatSession] 已清空所有会话");
     }
 
-    /**
-     * 设置 RAG provider（后期接入 VectorRAG）
-     */
     public static void setRAGProvider(VectorRAG rag) {
         ragProvider = rag;
         LOGGER.info("[ChatSession] RAG provider 已设置");
     }
 
-    /**
-     * 获取 RAG provider
-     */
     public static VectorRAG getRAGProvider() {
         return ragProvider;
     }
 
-    /**
-     * 是否已配置 RAG
-     */
     public static boolean hasRAG() {
         return ragProvider != null;
+    }
+
+    private static void cleanupExpiredSessions() {
+        Instant now = Instant.now();
+        Iterator<Map.Entry<String, SessionHolder>> iterator = SESSION_MAP.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<String, SessionHolder> entry = iterator.next();
+            if (Duration.between(entry.getValue().lastAccessAt, now).compareTo(MAX_IDLE_DURATION) > 0) {
+                iterator.remove();
+                LOGGER.info("[ChatSession] 清理超时会话: " + entry.getKey());
+            }
+        }
+    }
+
+    private static void trimOversizedPool() {
+        if (SESSION_MAP.size() <= MAX_SESSION_COUNT) {
+            return;
+        }
+
+        String oldestSessionId = null;
+        Instant oldestTime = null;
+        for (Map.Entry<String, SessionHolder> entry : SESSION_MAP.entrySet()) {
+            if (oldestTime == null || entry.getValue().lastAccessAt.isBefore(oldestTime)) {
+                oldestTime = entry.getValue().lastAccessAt;
+                oldestSessionId = entry.getKey();
+            }
+        }
+
+        if (oldestSessionId != null) {
+            SESSION_MAP.remove(oldestSessionId);
+            LOGGER.info("[ChatSession] 会话池已满，移除最久未使用会话: " + oldestSessionId);
+        }
+    }
+
+    private static class SessionHolder {
+        private final KimiChatClient client;
+        private Instant lastAccessAt;
+
+        private SessionHolder(KimiChatClient client) {
+            this.client = client;
+            this.lastAccessAt = Instant.now();
+        }
+
+        private void touch() {
+            this.lastAccessAt = Instant.now();
+        }
     }
 }

@@ -2,22 +2,30 @@ package shukangbao.ai.member;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-
-import shukangbao.ai.auth.ApiResponse;
-import shukangbao.ai.database.*;
 import shukangbao.ai.aiprof.OrganCategoryMap;
+import shukangbao.ai.auth.AuthConstants;
+import shukangbao.ai.auth.ForbiddenException;
+import shukangbao.ai.database.Member;
+import shukangbao.ai.database.MemberRepository;
+import shukangbao.ai.database.OrganType;
+import shukangbao.ai.database.OrganTypeRepository;
+import shukangbao.ai.database.User;
+import shukangbao.ai.database.UserRepository;
+import shukangbao.ai.storage.FileStorageService;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 成员管理接口控制器
- */
 @RestController
 @RequestMapping("/api/members")
-@CrossOrigin(origins = "*")
 public class MemberController {
 
     @Autowired
@@ -29,125 +37,87 @@ public class MemberController {
     @Autowired
     private OrganTypeRepository organTypeRepository;
 
-    /**
-     * 创建成员
-     *
-     * POST /api/members/create
-     */
+    @Autowired
+    private FileStorageService fileStorageService;
+
     @PostMapping("/create")
     public ResponseEntity<?> createMember(
+            @RequestAttribute(AuthConstants.CURRENT_USER_ID_ATTR) Long currentUserId,
             @RequestParam("name") String name,
             @RequestParam(value = "birthday", required = false) String birthday,
             @RequestParam(value = "gender", required = false) String gender,
             @RequestParam(value = "avatar", required = false) MultipartFile avatar) {
 
-        try {
-            // TODO: 从请求头或Session获取当前用户ID
-            // 暂时使用第一个用户（需要完善认证逻辑）
-            User user = userRepository.findAll().stream().findFirst().orElse(null);
-            if (user == null) {
-                return ResponseEntity.badRequest()
-                        .body(new CreateMemberResponse(400, "User not found", null));
+        User user = userRepository.findById(currentUserId)
+                .orElseThrow(() -> new ForbiddenException("User not found"));
+
+        Member member = new Member();
+        member.setAccount(user);
+        member.setName(name);
+        member.setBirthDate(birthday);
+        member.setGender(gender);
+        Member saved = memberRepository.save(member);
+
+        if (avatar != null && !avatar.isEmpty()) {
+            try {
+                String avatarPath = fileStorageService.storeAvatar(avatar, currentUserId, saved.getId());
+                saved.setAvatarPath(avatarPath);
+                saved = memberRepository.save(saved);
+            } catch (IOException ioException) {
+                throw new IllegalArgumentException("头像保存失败: " + ioException.getMessage(), ioException);
             }
-
-            Member member = new Member();
-            member.setAccount(user);
-            member.setName(name);
-            member.setBirthDate(birthday);
-            member.setGender(gender);
-            // TODO: 处理头像上传
-
-            Member saved = memberRepository.save(member);
-
-            // 初始化 8 大系统 (OrganType)
-            String[] categories = OrganCategoryMap.getAllCategories();
-            for (String category : categories) {
-                OrganType ot = new OrganType();
-                ot.setMember(saved);
-                ot.setTypeName(category);
-                ot.setStatus("暂无数据");
-                organTypeRepository.save(ot);
-            }
-
-            MemberItem item = toMemberItem(saved);
-            return ResponseEntity.ok(new CreateMemberResponse(200, "Success", item));
-
-        } catch (Exception e) {
-            return ResponseEntity.internalServerError()
-                    .body(new CreateMemberResponse(500, "Failed: " + e.getMessage(), null));
         }
+
+        String[] categories = OrganCategoryMap.getAllCategories();
+        for (String category : categories) {
+            OrganType organType = new OrganType();
+            organType.setMember(saved);
+            organType.setTypeName(category);
+            organType.setStatus("暂无数据");
+            organTypeRepository.save(organType);
+        }
+
+        return ResponseEntity.ok(new CreateMemberResponse(200, "Success", toMemberItem(saved)));
     }
 
-    /**
-     * 获取主成员（默认成员）
-     *
-     * GET /api/members/primary
-     */
     @GetMapping("/primary")
-    public ResponseEntity<?> getPrimaryMember() {
-        try {
-            // TODO: 根据当前登录用户获取
-            User user = userRepository.findAll().stream().findFirst().orElse(null);
-            if (user == null) {
-                return ResponseEntity.ok(new PrimaryMemberResponse(200, "No user", null));
-            }
-
-            List<Member> members = memberRepository.findByAccountId(user.getId());
-            if (members.isEmpty()) {
-                return ResponseEntity.ok(new PrimaryMemberResponse(200, "No member", null));
-            }
-
-            // 返回第一个成员作为主成员
-            MemberItem item = toMemberItem(members.get(0));
-            return ResponseEntity.ok(new PrimaryMemberResponse(200, "Success", item));
-
-        } catch (Exception e) {
-            return ResponseEntity.internalServerError()
-                    .body(new PrimaryMemberResponse(500, "Failed: " + e.getMessage(), null));
+    public ResponseEntity<?> getPrimaryMember(
+            @RequestAttribute(AuthConstants.CURRENT_USER_ID_ATTR) Long currentUserId) {
+        List<Member> members = memberRepository.findByAccountId(currentUserId);
+        if (members.isEmpty()) {
+            return ResponseEntity.ok(new PrimaryMemberResponse(200, "No member", null));
         }
+        return ResponseEntity.ok(new PrimaryMemberResponse(200, "Success", toMemberItem(members.get(0))));
     }
 
-    /**
-     * 获取成员列表
-     *
-     * GET /api/members/list
-     */
     @GetMapping("/list")
-    public ResponseEntity<?> getMemberList() {
-        try {
-            // TODO: 根据当前登录用户获取
-            User user = userRepository.findAll().stream().findFirst().orElse(null);
-            if (user == null) {
-                return ResponseEntity.ok(new MemberListResponse(200, "No user", new ArrayList<>()));
-            }
-
-            List<Member> members = memberRepository.findByAccountId(user.getId());
-            List<MemberItem> items = new ArrayList<>();
-            for (Member m : members) {
-                items.add(toMemberItem(m));
-            }
-
-            return ResponseEntity.ok(new MemberListResponse(200, "Success", items));
-
-        } catch (Exception e) {
-            return ResponseEntity.internalServerError()
-                    .body(new MemberListResponse(500, "Failed: " + e.getMessage(), null));
+    public ResponseEntity<?> getMemberList(
+            @RequestAttribute(AuthConstants.CURRENT_USER_ID_ATTR) Long currentUserId) {
+        List<Member> members = memberRepository.findByAccountId(currentUserId);
+        List<MemberItem> items = new ArrayList<>();
+        for (Member member : members) {
+            items.add(toMemberItem(member));
         }
+        return ResponseEntity.ok(new MemberListResponse(200, "Success", items));
     }
 
-    // ============ 辅助方法 ============
-
-    private MemberItem toMemberItem(Member m) {
+    private MemberItem toMemberItem(Member member) {
         MemberItem item = new MemberItem();
-        item.setId(m.getId());
-        item.setName(m.getName());
-        item.setBirthday(m.getBirthDate());
-        item.setGender(m.getGender());
-        item.setAvatarUrl(null); // TODO: 头像URL
+        item.setId(member.getId());
+        item.setName(member.getName());
+        item.setBirthday(member.getBirthDate());
+        item.setGender(member.getGender());
+        item.setAvatarUrl(toPublicStoragePath(member.getAvatarPath()));
         return item;
     }
 
-    // ============ 响应 DTO 内部类 ============
+    private String toPublicStoragePath(String relativePath) {
+        if (relativePath == null || relativePath.isBlank()) {
+            return null;
+        }
+        String normalized = relativePath.replace("\\", "/");
+        return normalized.startsWith("/storage/") ? normalized : "/storage/" + normalized;
+    }
 
     public static class MemberItem {
         private Long id;
@@ -198,9 +168,9 @@ public class MemberController {
     }
 
     public static class CreateMemberResponse {
-        private int code;
-        private String msg;
-        private MemberItem data;
+        private final int code;
+        private final String msg;
+        private final MemberItem data;
 
         public CreateMemberResponse(int code, String msg, MemberItem data) {
             this.code = code;
@@ -222,9 +192,9 @@ public class MemberController {
     }
 
     public static class PrimaryMemberResponse {
-        private int code;
-        private String msg;
-        private MemberItem data;
+        private final int code;
+        private final String msg;
+        private final MemberItem data;
 
         public PrimaryMemberResponse(int code, String msg, MemberItem data) {
             this.code = code;
@@ -246,9 +216,9 @@ public class MemberController {
     }
 
     public static class MemberListResponse {
-        private int code;
-        private String msg;
-        private List<MemberItem> data;
+        private final int code;
+        private final String msg;
+        private final List<MemberItem> data;
 
         public MemberListResponse(int code, String msg, List<MemberItem> data) {
             this.code = code;

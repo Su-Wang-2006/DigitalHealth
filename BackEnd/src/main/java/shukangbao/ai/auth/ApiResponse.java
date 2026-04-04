@@ -6,6 +6,7 @@ public class ApiResponse {
     private String msg;
     private String message;
     private Object data;
+    private String token;
 
     public ApiResponse() {
     }
@@ -19,6 +20,12 @@ public class ApiResponse {
 
     public static ApiResponse success(String msg, Object data) {
         return new ApiResponse(200, msg, data);
+    }
+
+    public static ApiResponse authSuccess(String msg, String token) {
+        ApiResponse response = new ApiResponse(200, msg, token);
+        response.setToken(token);
+        return response;
     }
 
     public static ApiResponse error(int code, String msg) {
@@ -59,5 +66,13 @@ public class ApiResponse {
 
     public void setData(Object data) {
         this.data = data;
+    }
+
+    public String getToken() {
+        return token;
+    }
+
+    public void setToken(String token) {
+        this.token = token;
     }
 }

@@ -297,7 +297,9 @@ fun ArchiveRecordCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AsyncImage(
-                        model = "${BASE_URL}/storage/${item.filePath}",
+                        model = item.filePath?.let { path ->
+                            if (path.startsWith("http")) path else "${BASE_URL}/storage/$path"
+                        },
                         contentDescription = null,
                         modifier = Modifier
                             .size(80.dp)

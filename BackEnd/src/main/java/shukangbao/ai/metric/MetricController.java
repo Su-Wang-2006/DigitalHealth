@@ -20,6 +20,9 @@ import java.util.Map;
 @RequestMapping("/api/metrics")
 public class MetricController {
 
+    private static final int DEFAULT_LIMIT = 30;
+    private static final int MAX_LIMIT = 30;
+
     @Autowired
     private MetricService metricService;
 
@@ -30,12 +33,17 @@ public class MetricController {
     public ResponseEntity<?> getMemberMetrics(
             @RequestAttribute(AuthConstants.CURRENT_USER_ID_ATTR) Long currentUserId,
             @RequestParam("memberId") Long memberId,
-            @RequestParam(value = "limit", defaultValue = "2") int limit
+            @RequestParam(value = "limit", defaultValue = "30") int limit
     ) {
         memberRepository.findByIdAndAccountId(memberId, currentUserId)
                 .orElseThrow(() -> new ForbiddenException("Member not found"));
 
-        List<MetricService.MetricGroupDTO> groups = metricService.getLatestMetricsByMember(memberId, limit);
+        int safeLimit = Math.min(Math.max(limit, 1), MAX_LIMIT);
+        if (limit == 0) {
+            safeLimit = DEFAULT_LIMIT;
+        }
+
+        List<MetricService.MetricGroupDTO> groups = metricService.getLatestMetricsByMember(memberId, safeLimit);
         Map<String, Object> data = new HashMap<>();
         data.put("items", groups);
         return ResponseEntity.ok(ApiResponse.success("OK", data));

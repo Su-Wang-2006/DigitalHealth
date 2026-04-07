@@ -17,14 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
 
-/**
- * 器官画像服务。
- *
- * 为了避免并行后处理时长事务占锁，这里将流程拆成三段：
- * 1. 短事务准备器官画像、建立报告关联、收集历史数据
- * 2. 事务外调用 AI 生成器官分析
- * 3. 短事务回写画像结果和大类状态
- */
 @Service
 public class OrganProfileService {
 
@@ -47,21 +39,21 @@ public class OrganProfileService {
     }
 
     public void updateOrganProfiles(Long reportId, String structuredJson, String reportType) {
-        logger.info("[OrganProfileService] 开始更新器官画像, reportId=" + reportId);
+        logger.info("[OrganProfileService] start update, reportId=" + reportId);
 
         Report report = reportRepository.findById(reportId).orElse(null);
         if (report == null) {
-            logger.severe("报告不存在: " + reportId);
+            logger.severe("Report not found: " + reportId);
             return;
         }
 
         Member member = report.getMember();
         JSONObject jsonData = new JSONObject(structuredJson);
         List<LabelResult> organResults = OrganLabel.classify(jsonData, reportType);
-        logger.info("识别到 " + organResults.size() + " 个器官");
+        logger.info("Recognized organ count: " + organResults.size());
 
         if (organResults.isEmpty()) {
-            logger.warning("未识别到任何器官，跳过画像更新");
+            logger.warning("No organ labels were produced for reportId=" + reportId);
             return;
         }
 
@@ -73,21 +65,21 @@ public class OrganProfileService {
                 }
 
                 int reportCount = preparation.merged.subrep.length();
-                logger.info("正在为器官 [" + preparation.organName + "] 聚合 " + reportCount + " 份报告进行分析...");
+                logger.info("Analyzing organ [" + preparation.organName + "] with " + reportCount + " related reports");
 
                 List<LabelResult> singleList = new ArrayList<>();
                 singleList.add(preparation.merged);
                 JSONObject organAnalysis = HealthAnalyzer.analysis(singleList);
 
                 saveOrganAnalysis(preparation, organAnalysis);
-                logger.info("器官 [" + preparation.organName + "] 画像更新完成");
+                logger.info("Organ [" + preparation.organName + "] portrait updated");
             } catch (Exception exception) {
-                logger.severe("器官 [" + result.organ + "] 画像更新失败: " + exception.getMessage());
+                logger.severe("Organ [" + result.organ + "] portrait update failed: " + exception.getMessage());
                 throw exception;
             }
         }
 
-        logger.info("[OrganProfileService] 器官画像更新完成");
+        logger.info("[OrganProfileService] update finished");
     }
 
     private OrganAnalysisPreparation prepareOrganAnalysis(Long reportId, Member member, LabelResult result) {
@@ -101,7 +93,7 @@ public class OrganProfileService {
                         OrganType type = new OrganType();
                         type.setMember(member);
                         type.setTypeName(categoryName);
-                        type.setStatus("暂无数据");
+                        type.setStatus(OrganType.STATUS_NO_DATA);
                         return organTypeRepository.save(type);
                     });
 
@@ -162,7 +154,7 @@ public class OrganProfileService {
             }
 
             if (merged.subrep.isEmpty()) {
-                logger.warning("器官 [" + organName + "] 没有可用于分析的历史结构化数据，跳过");
+                logger.warning("No structured history for organ [" + organName + "], skip");
                 return null;
             }
 
@@ -187,8 +179,8 @@ public class OrganProfileService {
             profile.setUpdatedAt(LocalDateTime.now());
             organProfileRepository.save(profile);
 
-            if (organAnalysis != null && "暂无数据".equals(organType.getStatus())) {
-                organType.setStatus("良好");
+            if (organAnalysis != null && OrganType.STATUS_NO_DATA.equals(organType.getStatus())) {
+                organType.setStatus(OrganType.STATUS_GOOD);
                 organTypeRepository.save(organType);
             }
         });

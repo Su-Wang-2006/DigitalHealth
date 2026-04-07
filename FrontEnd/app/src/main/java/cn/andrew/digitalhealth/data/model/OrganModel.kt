@@ -7,8 +7,7 @@ data class OrganResponse(
 data class CategoryData(
     val typeName: String,
     val status: String,
-    // 接收后端返回的 Object 列表，实质上是 Map
-    val findings: List<Any> = emptyList()
+    val findings: List<Map<String, Any>> = emptyList()
 )
 
 // UI 渲染使用的完整数据类型

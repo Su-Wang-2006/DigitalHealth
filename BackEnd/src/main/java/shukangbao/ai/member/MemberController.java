@@ -9,33 +9,37 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-import shukangbao.ai.aiprof.OrganCategoryMap;
 import shukangbao.ai.auth.AuthConstants;
 import shukangbao.ai.auth.ForbiddenException;
 import shukangbao.ai.database.Member;
 import shukangbao.ai.database.MemberRepository;
-import shukangbao.ai.database.OrganType;
-import shukangbao.ai.database.OrganTypeRepository;
 import shukangbao.ai.database.User;
 import shukangbao.ai.database.UserRepository;
 import shukangbao.ai.storage.FileStorageService;
 
 import java.io.IOException;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/members")
 public class MemberController {
+
+    private static final List<DateTimeFormatter> BIRTHDAY_FORMATTERS = List.of(
+            DateTimeFormatter.ISO_LOCAL_DATE,
+            DateTimeFormatter.ofPattern("yyyy\u5e74MM\u6708dd\u65e5")
+    );
+    private static final Set<String> ALLOWED_GENDERS = Set.of("\u7537\u751f", "\u5973\u751f");
 
     @Autowired
     private MemberRepository memberRepository;
 
     @Autowired
     private UserRepository userRepository;
-
-    @Autowired
-    private OrganTypeRepository organTypeRepository;
 
     @Autowired
     private FileStorageService fileStorageService;
@@ -53,9 +57,9 @@ public class MemberController {
 
         Member member = new Member();
         member.setAccount(user);
-        member.setName(name);
-        member.setBirthDate(birthday);
-        member.setGender(gender);
+        member.setName(validateName(name));
+        member.setBirthDate(parseBirthday(birthday));
+        member.setGender(validateGender(gender));
         Member saved = memberRepository.save(member);
 
         if (avatar != null && !avatar.isEmpty()) {
@@ -64,17 +68,8 @@ public class MemberController {
                 saved.setAvatarPath(avatarPath);
                 saved = memberRepository.save(saved);
             } catch (IOException ioException) {
-                throw new IllegalArgumentException("头像保存失败: " + ioException.getMessage(), ioException);
+                throw new IllegalArgumentException("Avatar save failed", ioException);
             }
-        }
-
-        String[] categories = OrganCategoryMap.getAllCategories();
-        for (String category : categories) {
-            OrganType organType = new OrganType();
-            organType.setMember(saved);
-            organType.setTypeName(category);
-            organType.setStatus("暂无数据");
-            organTypeRepository.save(organType);
         }
 
         return ResponseEntity.ok(new CreateMemberResponse(200, "Success", toMemberItem(saved)));
@@ -105,7 +100,7 @@ public class MemberController {
         MemberItem item = new MemberItem();
         item.setId(member.getId());
         item.setName(member.getName());
-        item.setBirthday(member.getBirthDate());
+        item.setBirthday(formatBirthday(member.getBirthDate()));
         item.setGender(member.getGender());
         item.setAvatarUrl(toPublicStoragePath(member.getAvatarPath()));
         return item;
@@ -117,6 +112,46 @@ public class MemberController {
         }
         String normalized = relativePath.replace("\\", "/");
         return normalized.startsWith("/storage/") ? normalized : "/storage/" + normalized;
+    }
+
+    private String validateName(String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Name is required");
+        }
+        String normalized = name.trim();
+        if (normalized.length() > 50) {
+            throw new IllegalArgumentException("Name is too long");
+        }
+        return normalized;
+    }
+
+    private String validateGender(String gender) {
+        if (gender == null || gender.isBlank()) {
+            return null;
+        }
+        String normalized = gender.trim();
+        if (!ALLOWED_GENDERS.contains(normalized)) {
+            throw new IllegalArgumentException("Invalid gender");
+        }
+        return normalized;
+    }
+
+    private LocalDate parseBirthday(String birthday) {
+        if (birthday == null || birthday.isBlank()) {
+            return null;
+        }
+        String normalized = birthday.trim();
+        for (DateTimeFormatter formatter : BIRTHDAY_FORMATTERS) {
+            try {
+                return LocalDate.parse(normalized, formatter);
+            } catch (DateTimeParseException ignored) {
+            }
+        }
+        throw new IllegalArgumentException("Invalid birthday");
+    }
+
+    private String formatBirthday(LocalDate birthday) {
+        return birthday == null ? null : DateTimeFormatter.ISO_LOCAL_DATE.format(birthday);
     }
 
     public static class MemberItem {

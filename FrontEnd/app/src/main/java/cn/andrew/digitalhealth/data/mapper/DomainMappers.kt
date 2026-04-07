@@ -164,12 +164,10 @@ fun CategoryData.toDomain(): OrganCategory = OrganCategory(
     findings = findings.mapNotNull { it.toDomainFinding() }
 )
 
-@Suppress("UNCHECKED_CAST")
-private fun Any.toDomainFinding(): OrganFinding? {
+private fun Map<String, Any>.toDomainFinding(): OrganFinding? {
     return try {
-        val map = this as? Map<String, Any> ?: return null
-        val organKey = map.keys.firstOrNull() ?: return null
-        val innerData = map[organKey] as? Map<String, Any> ?: return null
+        val organKey = keys.firstOrNull() ?: return null
+        val innerData = get(organKey) as? Map<String, Any> ?: return null
         val assessment = innerData["overallAssessment"]?.toString().orEmpty()
 
         OrganFinding(

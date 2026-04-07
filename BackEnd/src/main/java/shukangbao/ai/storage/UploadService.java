@@ -16,11 +16,18 @@ import shukangbao.ai.database.ReportRepository;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 
 @Service
 public class UploadService {
+
+    private static final List<DateTimeFormatter> REPORT_DATE_FORMATTERS = List.of(
+            DateTimeFormatter.ISO_LOCAL_DATE,
+            DateTimeFormatter.ofPattern("yyyy年MM月dd日")
+    );
 
     @Autowired
     private FileStorageService fileStorageService;
@@ -47,11 +54,11 @@ public class UploadService {
         Report report = new Report();
         report.setMember(member);
         report.setReportType(reportType);
-        report.setReportDate(reportDate);
+        report.setReportDate(parseReportDate(reportDate));
         report.setStatus(shukangbao.ai.database.ReportService.STATUS_PENDING);
         report = reportRepository.save(report);
 
-        LocalDate date = reportDate != null ? LocalDate.parse(reportDate) : LocalDate.now();
+        LocalDate date = report.getReportDate() != null ? report.getReportDate() : LocalDate.now();
         List<ReportImage> images = new ArrayList<>();
         for (int i = 0; i < files.size(); i++) {
             MultipartFile file = files.get(i);
@@ -94,5 +101,21 @@ public class UploadService {
             Hibernate.initialize(report.getImages());
         }
         return reports;
+    }
+
+    private LocalDate parseReportDate(String reportDate) {
+        if (reportDate == null || reportDate.isBlank()) {
+            return LocalDate.now();
+        }
+
+        String normalized = reportDate.trim();
+        for (DateTimeFormatter formatter : REPORT_DATE_FORMATTERS) {
+            try {
+                return LocalDate.parse(normalized, formatter);
+            } catch (DateTimeParseException ignored) {
+            }
+        }
+
+        throw new IllegalArgumentException("Invalid reportDate");
     }
 }

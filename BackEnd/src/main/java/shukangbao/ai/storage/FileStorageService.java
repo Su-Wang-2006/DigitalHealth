@@ -4,6 +4,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.imageio.ImageIO;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -36,6 +38,7 @@ public class FileStorageService {
 
         String extension = resolveExtension(file);
         validateArchiveExtension(extension);
+        validateArchiveContent(file, extension);
         String uniqueFilename = UUID.randomUUID() + extension;
 
         Path targetPath = targetDir.resolve(uniqueFilename);
@@ -50,6 +53,7 @@ public class FileStorageService {
 
         String extension = resolveExtension(file);
         validateAvatarExtension(extension);
+        validateImageContent(file);
         String uniqueFilename = "avatar-" + UUID.randomUUID() + extension;
 
         Path targetPath = targetDir.resolve(uniqueFilename);
@@ -80,6 +84,41 @@ public class FileStorageService {
         if (!ALLOWED_AVATAR_EXTENSIONS.contains(extension)) {
             throw new IllegalArgumentException("Unsupported avatar file type: " + extension);
         }
+    }
+
+    private void validateArchiveContent(MultipartFile file, String extension) throws IOException {
+        if (".pdf".equals(extension)) {
+            validatePdfContent(file);
+            return;
+        }
+        validateImageContent(file);
+    }
+
+    private void validateImageContent(MultipartFile file) throws IOException {
+        try (ByteArrayInputStream inputStream = new ByteArrayInputStream(file.getBytes())) {
+            if (ImageIO.read(inputStream) == null) {
+                throw new IllegalArgumentException("Invalid image file content");
+            }
+        }
+    }
+
+    private void validatePdfContent(MultipartFile file) throws IOException {
+        byte[] bytes = file.getBytes();
+        if (bytes.length < 5 || !startsWith(bytes, "%PDF-")) {
+            throw new IllegalArgumentException("Invalid PDF file content");
+        }
+    }
+
+    private boolean startsWith(byte[] bytes, String text) {
+        if (bytes.length < text.length()) {
+            return false;
+        }
+        for (int i = 0; i < text.length(); i++) {
+            if ((byte) text.charAt(i) != bytes[i]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private String getExtension(String originalFilename) {

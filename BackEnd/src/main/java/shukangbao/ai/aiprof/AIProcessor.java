@@ -56,7 +56,7 @@ public class AIProcessor {
                     initError = ResponseCodes.getMessage(ResponseCodes.E5004);
                     LOGGER.severe(initError);
                 } else if (!ResourceConfigSupport.isNotBlank(apiUrl)) {
-                    initError = "未配置画像 AI API URL";
+                    initError = "缺少 AI API URL";
                     LOGGER.severe(initError);
                 }
             }
@@ -103,7 +103,7 @@ public class AIProcessor {
 
     public static void process(JSONObject jsonData, String reportType, List<LabelResult> organMap) {
         if (!isReady()) {
-            LOGGER.severe("画像 AI 未就绪: " + initError);
+            LOGGER.severe("AI 初始化失败: " + initError);
             return;
         }
 

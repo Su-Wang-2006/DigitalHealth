@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "metric_records", indexes = {
-        @Index(name = "idx_metric_member_name_time", columnList = "member_id, metricName, reportCreatedAt"),
+        @Index(name = "idx_metric_member_name_time", columnList = "member_id, metric_name, report_created_at"),
         @Index(name = "idx_metric_report", columnList = "report_id")
 })
 public class MetricRecord {
@@ -24,20 +24,20 @@ public class MetricRecord {
     @JoinColumn(name = "member_id", nullable = false)
     private Member member;
 
-    @Column(nullable = false, length = 100)
+    @Column(name = "metric_name", nullable = false, length = 100)
     private String metricName;
 
-    @Column(length = 100)
+    @Column(name = "metric_value", length = 100)
     private String metricValue;
 
-    @Column(length = 50)
+    @Column(name = "metric_unit", length = 50)
     private String metricUnit;
 
-    @Column(nullable = false)
+    @Column(name = "report_created_at", nullable = false)
     private LocalDateTime reportCreatedAt;
 
     @CreationTimestamp
-    @Column(updatable = false)
+    @Column(name = "extracted_at", updatable = false)
     private LocalDateTime extractedAt;
 
     public Long getId() {

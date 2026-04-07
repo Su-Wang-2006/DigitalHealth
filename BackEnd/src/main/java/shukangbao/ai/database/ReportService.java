@@ -3,7 +3,7 @@ package shukangbao.ai.database;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import shukangbao.ai.Desensitizer;
+import shukangbao.ai.common.Desensitizer;
 
 /**
  * 报告服务，负责保存结构化结果和维护处理状态。
@@ -38,6 +38,7 @@ public class ReportService {
         Report report = reportRepository.findById(reportId)
                 .orElseThrow(() -> new IllegalArgumentException("Report not found: " + reportId));
 
+        report.setOcrMarkdown(ocrMarkdown);
         String maskedData = Desensitizer.autoMask(structuredData);
         report.setStructuredData(maskedData);
 

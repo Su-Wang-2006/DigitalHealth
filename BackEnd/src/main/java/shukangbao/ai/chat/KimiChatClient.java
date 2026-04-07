@@ -7,7 +7,7 @@ import okhttp3.Response;
 import okhttp3.ResponseBody;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import shukangbao.ai.Utils;
+import shukangbao.ai.common.Utils;
 
 import java.net.SocketTimeoutException;
 import java.util.ArrayList;

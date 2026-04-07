@@ -24,6 +24,9 @@ import java.util.List;
 })
 public class OrganType {
 
+    public static final String STATUS_NO_DATA = "\u6682\u65e0\u6570\u636e";
+    public static final String STATUS_GOOD = "\u826f\u597d";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -36,7 +39,7 @@ public class OrganType {
     private String typeName;
 
     @Column(nullable = false, length = 20)
-    private String status = "暂无数据";
+    private String status = STATUS_NO_DATA;
 
     @Column(name = "type_summary", columnDefinition = "LONGTEXT")
     private String typeSummary;

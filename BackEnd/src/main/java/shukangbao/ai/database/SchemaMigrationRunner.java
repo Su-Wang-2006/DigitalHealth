@@ -1,6 +1,7 @@
 package shukangbao.ai.database;
 
 import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
@@ -20,13 +21,21 @@ public class SchemaMigrationRunner {
     private static final Logger LOGGER = Logger.getLogger(SchemaMigrationRunner.class.getName());
 
     private final DataSource dataSource;
+    private final boolean bootstrapEnabled;
 
-    public SchemaMigrationRunner(DataSource dataSource) {
+    public SchemaMigrationRunner(
+            DataSource dataSource,
+            @Value("${app.schema.bootstrap.enabled:false}") boolean bootstrapEnabled) {
         this.dataSource = dataSource;
+        this.bootstrapEnabled = bootstrapEnabled;
     }
 
     @PostConstruct
     public void migrate() {
+        if (!bootstrapEnabled) {
+            LOGGER.info("[SchemaMigration] bootstrap migration disabled");
+            return;
+        }
         try (Connection connection = dataSource.getConnection()) {
             ensureUserAuthColumns(connection);
             ensureMemberAvatarColumn(connection);
@@ -49,8 +58,6 @@ public class SchemaMigrationRunner {
         if (!columns.contains("token_issued_at")) {
             execute(connection, "ALTER TABLE users ADD COLUMN token_issued_at DATETIME NULL");
         }
-
-        execute(connection, "CREATE UNIQUE INDEX idx_users_auth_token ON users(auth_token)");
     }
 
     private void ensureMemberAvatarColumn(Connection connection) throws SQLException {
@@ -81,17 +88,6 @@ public class SchemaMigrationRunner {
         LOGGER.info("[SchemaMigration] " + sql);
         try (Statement statement = connection.createStatement()) {
             statement.execute(sql);
-        } catch (SQLException exception) {
-            if (isIgnorableIndexExists(exception)) {
-                LOGGER.info("[SchemaMigration] ignore duplicate index: " + exception.getMessage());
-                return;
-            }
-            throw exception;
         }
-    }
-
-    private boolean isIgnorableIndexExists(SQLException exception) {
-        String message = exception.getMessage();
-        return message != null && message.toLowerCase(Locale.ROOT).contains("duplicate key name");
     }
 }

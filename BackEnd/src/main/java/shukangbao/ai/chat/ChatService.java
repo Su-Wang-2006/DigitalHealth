@@ -2,8 +2,8 @@ package shukangbao.ai.chat;
 
 import org.json.JSONObject;
 import org.springframework.stereotype.Service;
-import shukangbao.ai.ReportType;
-import shukangbao.ai.Utils;
+import shukangbao.ai.common.ReportType;
+import shukangbao.ai.common.Utils;
 import shukangbao.ai.ocr.ConfigManager;
 import shukangbao.ai.ocr.LocalImageOCRProcessor;
 import shukangbao.ai.ocr.ReportProcessor;

@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "report_images", indexes = {
-        @Index(name = "idx_report_images_report_page", columnList = "report_id,pageIndex")
+        @Index(name = "idx_report_images_report_page", columnList = "report_id, page_index")
 })
 public class ReportImage {
 
@@ -28,14 +28,14 @@ public class ReportImage {
     @JoinColumn(name = "report_id", nullable = false)
     private Report report;
 
-    @Column(nullable = false, length = 255)
+    @Column(name = "file_path", nullable = false, length = 255)
     private String filePath;
 
-    @Column(nullable = false)
+    @Column(name = "page_index", nullable = false)
     private Integer pageIndex = 0;
 
     @CreationTimestamp
-    @Column(updatable = false)
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
     public Long getId() {

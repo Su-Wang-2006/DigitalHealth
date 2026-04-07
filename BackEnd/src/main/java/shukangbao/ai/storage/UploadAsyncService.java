@@ -5,7 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import shukangbao.ai.ReportType;
+import shukangbao.ai.common.ReportType;
 import shukangbao.ai.airep.DeepSeekClient;
 import shukangbao.ai.database.OrganProfileService;
 import shukangbao.ai.database.Report;

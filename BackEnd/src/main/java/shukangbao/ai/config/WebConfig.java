@@ -1,4 +1,4 @@
-package shukangbao.ai;
+package shukangbao.ai.config;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
@@ -50,6 +50,7 @@ public class WebConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(authInterceptor)
                 .addPathPatterns(
+                        "/api/chat/**",
                         "/api/members/**",
                         "/api/upload/**",
                         "/api/metrics/**",
@@ -66,10 +67,16 @@ public class WebConfig implements WebMvcConfigurer {
                 .filter(value -> !value.isEmpty())
                 .toArray(String[]::new);
 
-        registry.addMapping("/**")
+        registry.addMapping("/api/**")
                 .allowedOriginPatterns(allowedPatterns)
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
-                .allowedHeaders("*")
+                .allowedHeaders("Authorization", "Content-Type", "Accept", "X-Requested-With")
+                .maxAge(3600);
+
+        registry.addMapping("/storage/**")
+                .allowedOriginPatterns(allowedPatterns)
+                .allowedMethods("GET", "OPTIONS")
+                .allowedHeaders("Accept", "Range")
                 .maxAge(3600);
     }
 }

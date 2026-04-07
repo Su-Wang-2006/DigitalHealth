@@ -2,6 +2,7 @@ package shukangbao.ai.database;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -14,14 +15,15 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.CreationTimestamp;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
 @Entity
 @Table(name = "reports", indexes = {
-        @Index(name = "idx_reports_member_created", columnList = "member_id,createdAt"),
-        @Index(name = "idx_reports_member_status", columnList = "member_id,status"),
-        @Index(name = "idx_reports_report_date", columnList = "reportDate")
+        @Index(name = "idx_reports_member_created", columnList = "member_id, created_at"),
+        @Index(name = "idx_reports_member_status", columnList = "member_id, status"),
+        @Index(name = "idx_reports_report_date", columnList = "report_date")
 })
 public class Report {
 
@@ -36,29 +38,30 @@ public class Report {
     @Column(nullable = false, length = 50)
     private String reportType;
 
-    @Column(length = 20)
-    private String reportDate;
+    @Column(name = "report_date", length = 20)
+    @Convert(converter = LocalDateStringConverter.class)
+    private LocalDate reportDate;
 
     @CreationTimestamp
-    @Column(updatable = false)
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
     @Column(nullable = false, length = 50)
     private String status = "pending";
 
-    @Column(columnDefinition = "LONGTEXT")
+    @Column(name = "report_summary", columnDefinition = "LONGTEXT")
     private String reportSummary;
 
-    @Column(columnDefinition = "LONGTEXT")
+    @Column(name = "structured_data", columnDefinition = "LONGTEXT")
     private String structuredData;
 
-    @Column(columnDefinition = "LONGTEXT")
+    @Column(name = "ocr_markdown", columnDefinition = "LONGTEXT")
     private String ocrMarkdown;
 
     @OneToMany(mappedBy = "report", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ReportImage> images;
 
-    @Column(length = 120)
+    @Column(name = "hospital_name", length = 120)
     private String hospitalName;
 
     @Column(length = 50)
@@ -115,11 +118,11 @@ public class Report {
         this.reportType = reportType;
     }
 
-    public String getReportDate() {
+    public LocalDate getReportDate() {
         return reportDate;
     }
 
-    public void setReportDate(String reportDate) {
+    public void setReportDate(LocalDate reportDate) {
         this.reportDate = reportDate;
     }
 

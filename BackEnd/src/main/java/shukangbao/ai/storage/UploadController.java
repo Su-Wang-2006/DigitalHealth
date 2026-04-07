@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import shukangbao.ai.auth.ApiResponse;
 import shukangbao.ai.auth.AuthConstants;
 import shukangbao.ai.database.OrganProfileService;
@@ -19,6 +20,8 @@ import shukangbao.ai.database.ReportImage;
 import shukangbao.ai.database.ReportRepository;
 import shukangbao.ai.database.ReportService;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -27,6 +30,8 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/upload")
 public class UploadController {
+
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE;
 
     @Autowired
     private UploadService uploadService;
@@ -107,61 +112,67 @@ public class UploadController {
         }
 
         List<ReportImage> images = uploadService.getReportImages(reportId);
-        StringBuilder filePathBuilder = new StringBuilder();
-        if (images != null && !images.isEmpty()) {
-            for (int i = 0; i < images.size(); i++) {
-                if (i > 0) {
-                    filePathBuilder.append(",");
-                }
-                filePathBuilder.append(images.get(i).getFilePath());
+        List<String> imagePaths = new ArrayList<>();
+        List<String> imageNames = new ArrayList<>();
+        if (images != null) {
+            for (ReportImage image : images) {
+                String relativePath = image.getFilePath();
+                imagePaths.add(toPublicStorageUrl(relativePath));
+                imageNames.add(extractFileName(relativePath));
             }
         }
-        String filePaths = filePathBuilder.toString();
 
-        Map<String, Object> data = new HashMap<>();
-        data.put("id", report.getId());
-        data.put("memberId", report.getMember().getId());
-        data.put("reportType", report.getReportType());
-        data.put("reportDate", report.getReportDate());
-        data.put("fileName", filePaths);
-        data.put("filePath", filePaths);
-        data.put("hospitalName", report.getHospitalName());
-        data.put("department", report.getDepartment());
-        data.put("diagnosis", report.getDiagnosis());
-        data.put("status", report.getStatus());
-        data.put("aiSummary", report.getReportSummary());
-        data.put("structuredData", report.getStructuredData());
-        data.put("uploadTime", report.getCreatedAt() != null ? report.getCreatedAt().toString() : null);
-        data.put("processingStage", report.getStatus());
-        data.put("structuredReady", hasText(report.getStructuredData()));
-        data.put("aiSummaryReady", hasText(report.getReportSummary()));
-        data.put("portraitReady", organReportRefRepository.existsByReportId(report.getId()));
-        data.put("isCompleted", ReportService.STATUS_COMPLETED.equals(report.getStatus()));
+        ReportDetailData data = new ReportDetailData();
+        data.setId(report.getId());
+        data.setMemberId(report.getMember().getId());
+        data.setReportType(report.getReportType());
+        data.setReportDate(formatDate(report.getReportDate()));
+        data.setFileName(String.join(",", imageNames));
+        data.setFilePath(String.join(",", imagePaths));
+        data.setImageNames(imageNames);
+        data.setImagePaths(imagePaths);
+        data.setHospitalName(report.getHospitalName());
+        data.setDepartment(report.getDepartment());
+        data.setDiagnosis(report.getDiagnosis());
+        data.setStatus(report.getStatus());
+        data.setAiSummary(report.getReportSummary());
+        data.setStructuredData(report.getStructuredData());
+        data.setUploadTime(report.getCreatedAt() != null ? report.getCreatedAt().toString() : null);
+        data.setProcessingStage(report.getStatus());
+        data.setStructuredReady(hasText(report.getStructuredData()));
+        data.setAiSummaryReady(hasText(report.getReportSummary()));
+        data.setPortraitReady(organReportRefRepository.existsByReportId(report.getId()));
+        data.setCompleted(ReportService.STATUS_COMPLETED.equals(report.getStatus()));
         return ResponseEntity.ok(ApiResponse.success("获取成功", data));
     }
 
     private ReportItem toReportItem(Report report, Long memberId) {
         ReportItem item = new ReportItem();
-        item.id = report.getId();
-        item.memberId = memberId;
-        item.reportType = report.getReportType();
-        item.reportDate = report.getReportDate();
-        item.hospitalName = report.getHospitalName();
-        item.department = report.getDepartment();
-        item.diagnosis = report.getDiagnosis();
-        item.status = report.getStatus();
-        item.aiSummary = report.getReportSummary();
-        item.uploadTime = report.getCreatedAt() != null ? report.getCreatedAt().toString() : null;
-        item.processingStage = report.getStatus();
-        item.structuredReady = hasText(report.getStructuredData());
-        item.aiSummaryReady = hasText(report.getReportSummary());
-        item.portraitReady = organReportRefRepository.existsByReportId(report.getId());
-        item.isCompleted = ReportService.STATUS_COMPLETED.equals(report.getStatus());
+        item.setId(report.getId());
+        item.setMemberId(memberId);
+        item.setReportType(report.getReportType());
+        item.setReportDate(formatDate(report.getReportDate()));
+        item.setHospitalName(report.getHospitalName());
+        item.setDepartment(report.getDepartment());
+        item.setDiagnosis(report.getDiagnosis());
+        item.setStatus(report.getStatus());
+        item.setAiSummary(report.getReportSummary());
+        item.setUploadTime(report.getCreatedAt() != null ? report.getCreatedAt().toString() : null);
+        item.setProcessingStage(report.getStatus());
+        item.setStructuredReady(hasText(report.getStructuredData()));
+        item.setAiSummaryReady(hasText(report.getReportSummary()));
+        item.setPortraitReady(organReportRefRepository.existsByReportId(report.getId()));
+        item.setCompleted(ReportService.STATUS_COMPLETED.equals(report.getStatus()));
 
         List<ReportImage> images = report.getImages();
         if (images != null && !images.isEmpty()) {
-            item.filePath = images.get(0).getFilePath();
-            item.fileName = images.get(0).getFilePath();
+            String relativePath = images.get(0).getFilePath();
+            String imagePath = toPublicStorageUrl(relativePath);
+            String imageName = extractFileName(relativePath);
+            item.setFilePath(imagePath);
+            item.setFileName(imageName);
+            item.setPreviewImagePath(imagePath);
+            item.setPreviewImageName(imageName);
         }
         return item;
     }
@@ -170,24 +181,386 @@ public class UploadController {
         return value != null && !value.isBlank();
     }
 
+    private String formatDate(LocalDate date) {
+        return date == null ? null : DATE_FORMATTER.format(date);
+    }
+
+    private String toPublicStorageUrl(String relativePath) {
+        if (relativePath == null || relativePath.isBlank()) {
+            return null;
+        }
+        String normalized = relativePath.replace("\\", "/");
+        String publicPath = normalized.startsWith("/storage/") ? normalized : "/storage/" + normalized;
+        return ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path(publicPath)
+                .build()
+                .toUriString();
+    }
+
+    private String extractFileName(String relativePath) {
+        if (relativePath == null || relativePath.isBlank()) {
+            return null;
+        }
+        String normalized = relativePath.replace("\\", "/");
+        int index = normalized.lastIndexOf('/');
+        return index >= 0 ? normalized.substring(index + 1) : normalized;
+    }
+
     public static class ReportItem {
-        public Long id;
-        public Long memberId;
-        public String reportType;
-        public String reportDate;
-        public String fileName;
-        public String filePath;
-        public String hospitalName;
-        public String department;
-        public String diagnosis;
-        public String status;
-        public String aiSummary;
-        public String uploadTime;
-        public String processingStage;
-        public boolean structuredReady;
-        public boolean aiSummaryReady;
-        public boolean portraitReady;
-        public boolean isCompleted;
+        private Long id;
+        private Long memberId;
+        private String reportType;
+        private String reportDate;
+        private String fileName;
+        private String filePath;
+        private String previewImageName;
+        private String previewImagePath;
+        private String hospitalName;
+        private String department;
+        private String diagnosis;
+        private String status;
+        private String aiSummary;
+        private String uploadTime;
+        private String processingStage;
+        private boolean structuredReady;
+        private boolean aiSummaryReady;
+        private boolean portraitReady;
+        private boolean isCompleted;
+
+        public Long getId() {
+            return id;
+        }
+
+        public void setId(Long id) {
+            this.id = id;
+        }
+
+        public Long getMemberId() {
+            return memberId;
+        }
+
+        public void setMemberId(Long memberId) {
+            this.memberId = memberId;
+        }
+
+        public String getReportType() {
+            return reportType;
+        }
+
+        public void setReportType(String reportType) {
+            this.reportType = reportType;
+        }
+
+        public String getReportDate() {
+            return reportDate;
+        }
+
+        public void setReportDate(String reportDate) {
+            this.reportDate = reportDate;
+        }
+
+        public String getFileName() {
+            return fileName;
+        }
+
+        public void setFileName(String fileName) {
+            this.fileName = fileName;
+        }
+
+        public String getFilePath() {
+            return filePath;
+        }
+
+        public void setFilePath(String filePath) {
+            this.filePath = filePath;
+        }
+
+        public String getPreviewImageName() {
+            return previewImageName;
+        }
+
+        public void setPreviewImageName(String previewImageName) {
+            this.previewImageName = previewImageName;
+        }
+
+        public String getPreviewImagePath() {
+            return previewImagePath;
+        }
+
+        public void setPreviewImagePath(String previewImagePath) {
+            this.previewImagePath = previewImagePath;
+        }
+
+        public String getHospitalName() {
+            return hospitalName;
+        }
+
+        public void setHospitalName(String hospitalName) {
+            this.hospitalName = hospitalName;
+        }
+
+        public String getDepartment() {
+            return department;
+        }
+
+        public void setDepartment(String department) {
+            this.department = department;
+        }
+
+        public String getDiagnosis() {
+            return diagnosis;
+        }
+
+        public void setDiagnosis(String diagnosis) {
+            this.diagnosis = diagnosis;
+        }
+
+        public String getStatus() {
+            return status;
+        }
+
+        public void setStatus(String status) {
+            this.status = status;
+        }
+
+        public String getAiSummary() {
+            return aiSummary;
+        }
+
+        public void setAiSummary(String aiSummary) {
+            this.aiSummary = aiSummary;
+        }
+
+        public String getUploadTime() {
+            return uploadTime;
+        }
+
+        public void setUploadTime(String uploadTime) {
+            this.uploadTime = uploadTime;
+        }
+
+        public String getProcessingStage() {
+            return processingStage;
+        }
+
+        public void setProcessingStage(String processingStage) {
+            this.processingStage = processingStage;
+        }
+
+        public boolean isStructuredReady() {
+            return structuredReady;
+        }
+
+        public void setStructuredReady(boolean structuredReady) {
+            this.structuredReady = structuredReady;
+        }
+
+        public boolean isAiSummaryReady() {
+            return aiSummaryReady;
+        }
+
+        public void setAiSummaryReady(boolean aiSummaryReady) {
+            this.aiSummaryReady = aiSummaryReady;
+        }
+
+        public boolean isPortraitReady() {
+            return portraitReady;
+        }
+
+        public void setPortraitReady(boolean portraitReady) {
+            this.portraitReady = portraitReady;
+        }
+
+        public boolean isCompleted() {
+            return isCompleted;
+        }
+
+        public void setCompleted(boolean completed) {
+            isCompleted = completed;
+        }
+    }
+
+    public static class ReportDetailData {
+        private Long id;
+        private Long memberId;
+        private String reportType;
+        private String reportDate;
+        private String fileName;
+        private String filePath;
+        private List<String> imageNames;
+        private List<String> imagePaths;
+        private String hospitalName;
+        private String department;
+        private String diagnosis;
+        private String status;
+        private String aiSummary;
+        private String structuredData;
+        private String uploadTime;
+        private String processingStage;
+        private boolean structuredReady;
+        private boolean aiSummaryReady;
+        private boolean portraitReady;
+        private boolean isCompleted;
+
+        public Long getId() {
+            return id;
+        }
+
+        public void setId(Long id) {
+            this.id = id;
+        }
+
+        public Long getMemberId() {
+            return memberId;
+        }
+
+        public void setMemberId(Long memberId) {
+            this.memberId = memberId;
+        }
+
+        public String getReportType() {
+            return reportType;
+        }
+
+        public void setReportType(String reportType) {
+            this.reportType = reportType;
+        }
+
+        public String getReportDate() {
+            return reportDate;
+        }
+
+        public void setReportDate(String reportDate) {
+            this.reportDate = reportDate;
+        }
+
+        public String getFileName() {
+            return fileName;
+        }
+
+        public void setFileName(String fileName) {
+            this.fileName = fileName;
+        }
+
+        public String getFilePath() {
+            return filePath;
+        }
+
+        public void setFilePath(String filePath) {
+            this.filePath = filePath;
+        }
+
+        public List<String> getImageNames() {
+            return imageNames;
+        }
+
+        public void setImageNames(List<String> imageNames) {
+            this.imageNames = imageNames;
+        }
+
+        public List<String> getImagePaths() {
+            return imagePaths;
+        }
+
+        public void setImagePaths(List<String> imagePaths) {
+            this.imagePaths = imagePaths;
+        }
+
+        public String getHospitalName() {
+            return hospitalName;
+        }
+
+        public void setHospitalName(String hospitalName) {
+            this.hospitalName = hospitalName;
+        }
+
+        public String getDepartment() {
+            return department;
+        }
+
+        public void setDepartment(String department) {
+            this.department = department;
+        }
+
+        public String getDiagnosis() {
+            return diagnosis;
+        }
+
+        public void setDiagnosis(String diagnosis) {
+            this.diagnosis = diagnosis;
+        }
+
+        public String getStatus() {
+            return status;
+        }
+
+        public void setStatus(String status) {
+            this.status = status;
+        }
+
+        public String getAiSummary() {
+            return aiSummary;
+        }
+
+        public void setAiSummary(String aiSummary) {
+            this.aiSummary = aiSummary;
+        }
+
+        public String getStructuredData() {
+            return structuredData;
+        }
+
+        public void setStructuredData(String structuredData) {
+            this.structuredData = structuredData;
+        }
+
+        public String getUploadTime() {
+            return uploadTime;
+        }
+
+        public void setUploadTime(String uploadTime) {
+            this.uploadTime = uploadTime;
+        }
+
+        public String getProcessingStage() {
+            return processingStage;
+        }
+
+        public void setProcessingStage(String processingStage) {
+            this.processingStage = processingStage;
+        }
+
+        public boolean isStructuredReady() {
+            return structuredReady;
+        }
+
+        public void setStructuredReady(boolean structuredReady) {
+            this.structuredReady = structuredReady;
+        }
+
+        public boolean isAiSummaryReady() {
+            return aiSummaryReady;
+        }
+
+        public void setAiSummaryReady(boolean aiSummaryReady) {
+            this.aiSummaryReady = aiSummaryReady;
+        }
+
+        public boolean isPortraitReady() {
+            return portraitReady;
+        }
+
+        public void setPortraitReady(boolean portraitReady) {
+            this.portraitReady = portraitReady;
+        }
+
+        public boolean isCompleted() {
+            return isCompleted;
+        }
+
+        public void setCompleted(boolean completed) {
+            isCompleted = completed;
+        }
     }
 
     public static class ReportListResponse {

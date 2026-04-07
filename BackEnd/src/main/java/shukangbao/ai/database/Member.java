@@ -2,6 +2,7 @@ package shukangbao.ai.database;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -14,6 +15,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.CreationTimestamp;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -39,7 +41,8 @@ public class Member {
     private String relation;
 
     @Column(length = 20)
-    private String birthDate;
+    @Convert(converter = LocalDateStringConverter.class)
+    private LocalDate birthDate;
 
     @Column(length = 10)
     private String gender;
@@ -89,11 +92,11 @@ public class Member {
         this.relation = relation;
     }
 
-    public String getBirthDate() {
+    public LocalDate getBirthDate() {
         return birthDate;
     }
 
-    public void setBirthDate(String birthDate) {
+    public void setBirthDate(LocalDate birthDate) {
         this.birthDate = birthDate;
     }
 

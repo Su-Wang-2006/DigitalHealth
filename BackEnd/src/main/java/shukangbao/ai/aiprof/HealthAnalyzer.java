@@ -23,12 +23,12 @@ public class HealthAnalyzer {
     private static final Logger LOGGER = Logger.getLogger(HealthAnalyzer.class.getName());
 
     /**
-     * 对已归类的器官数据列表进行综合健康分析。
+     * 对每个器官的标签结果调用大模型进行综合分析，生成最终健康报告。
      */
     public static JSONObject analysis(List<LabelResult> organResults) {
         JSONObject finalReport = new JSONObject();
 
-        // 从AIProcessor的静态内存中获取
+        // 从 AIProcessor 获取配置和认证信息
         Properties config = AIProcessor.getConfig();
         String apiKey = AIProcessor.getApiKey();
         String apiUrl = AIProcessor.getApiUrl();
@@ -44,8 +44,8 @@ public class HealthAnalyzer {
             userPromptJson.put("subrep", result.subrep);
             String userPromptContent = userPromptJson.toString(4);
 
-            // 调试：打印 subrep 的 keys
-            LOGGER.info("【调试】传给AI的subrep keys: " + result.subrep.keySet());
+            // 打印 subrep 的键，便于排查输入内容
+            LOGGER.info("当前器官分析输入的 subrep keys: " + result.subrep.keySet());
 
             JSONObject summaryJson = getSummaryFromAI(systemPrompt, userPromptContent, apiKey, apiUrl);
 
@@ -59,7 +59,7 @@ public class HealthAnalyzer {
     }
 
     /**
-     * 调用AI获取健康总结。
+     * 调用 AI 接口生成器官健康分析总结。
      */
     private static JSONObject getSummaryFromAI(String systemPrompt, String userPromptContent, String apiKey,
             String apiUrl) {
@@ -71,7 +71,7 @@ public class HealthAnalyzer {
                 .put("model", "deepseek-reasoner")
                 .put("messages", messages)
                 .put("temperature", 0)
-                .put("max_tokens", 4096) // 设置更长的max输出
+                .put("max_tokens", 4096) // 增大最大输出长度
                 .put("response_format", new JSONObject().put("type", "json_object"));
 
         RequestBody body = RequestBody.create(requestPayload.toString(),
@@ -93,18 +93,18 @@ public class HealthAnalyzer {
             String responseBody = response.body().string();
             JSONObject fullResponse = new JSONObject(responseBody);
 
-            // 提取 choices[0].message.content
+            // 获取 choices[0].message.content
             JSONArray choices = fullResponse.optJSONArray("choices");
             if (choices == null || choices.isEmpty()) {
-                LOGGER.severe("API响应中没有choices");
+                LOGGER.severe("API 返回结果中缺少 choices");
                 return null;
             }
             JSONObject firstChoice = choices.getJSONObject(0);
 
-            // 检查截断
+            // 检查是否因为长度截断
             String finishReason = firstChoice.optString("finish_reason", "");
             if ("length".equals(finishReason)) {
-                LOGGER.warning("API响应被截断(finish_reason=length)，content可能不完整");
+                LOGGER.warning("API 返回结果被截断（finish_reason=length），content 可能不完整。");
             }
 
             String content = firstChoice.optJSONObject("message") != null
@@ -112,7 +112,7 @@ public class HealthAnalyzer {
                     : "";
 
             if (content.isEmpty()) {
-                LOGGER.severe("API返回的content为空");
+                LOGGER.severe("API 返回内容为空");
                 return null;
             }
 

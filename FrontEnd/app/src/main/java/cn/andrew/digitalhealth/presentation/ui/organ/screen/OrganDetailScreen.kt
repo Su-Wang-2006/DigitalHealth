@@ -13,9 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Assignment
@@ -64,7 +63,6 @@ fun OrganDetailScreen(
     organViewModel: OrganViewModel,
     onBack: () -> Unit
 ) {
-    val scrollState = rememberScrollState()
     val organUiState by organViewModel.uiState.collectAsStateWithLifecycle()
     val finding = remember(organName, organUiState.portraitData) {
         organUiState.portraitData
@@ -103,90 +101,103 @@ fun OrganDetailScreen(
                 )
                 .padding(padding)
         ) {
-            Column(
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(scrollState)
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                TopHeaderCard(
-                    organName = organName,
-                    updateDate = finding?.date ?: "2026-03-10"
-                )
-
-                DetailSectionCard(title = "评价", icon = Icons.Default.ChatBubbleOutline) {
-                    Text(
-                        text = finding?.overallAssessment ?: "数据加载中...",
-                        color = if (finding?.abnormal == true) WarningOrange else SuccessGreen,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(top = 8.dp)
+                item(key = "header") {
+                    TopHeaderCard(
+                        organName = organName,
+                        updateDate = finding?.date?.takeIf { it.isNotBlank() } ?: "未知"
                     )
                 }
 
-                DetailSectionCard(title = "健康总结", icon = Icons.AutoMirrored.Filled.Assignment) {
-                    Text(
-                        text = finding?.summaryText ?: "暂无详细总结",
-                        color = TextSub,
-                        fontSize = 14.sp,
-                        lineHeight = 22.sp,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
-
-                DetailSectionCard(title = "历史记录", icon = Icons.Default.History) {
-                    Text(
-                        text = finding?.medicalHistory ?: "暂无历史记录",
-                        color = TextSub,
-                        fontSize = 14.sp,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
-
-                DetailSectionCard(title = "相关报告", icon = Icons.Default.FolderOpen) {
-                    if (finding?.relatedReports.isNullOrEmpty()) {
+                item(key = "assessment") {
+                    DetailSectionCard(title = "评价", icon = Icons.Default.ChatBubbleOutline) {
                         Text(
-                            "暂无关联报告",
-                            color = Color.LightGray,
+                            text = finding?.overallAssessment ?: "数据加载中...",
+                            color = if (finding?.abnormal == true) WarningOrange else SuccessGreen,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                }
+
+                item(key = "summary") {
+                    DetailSectionCard(title = "健康总结", icon = Icons.AutoMirrored.Filled.Assignment) {
+                        Text(
+                            text = finding?.summaryText ?: "暂无详细总结",
+                            color = TextSub,
+                            fontSize = 14.sp,
+                            lineHeight = 22.sp,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                }
+
+                item(key = "history") {
+                    DetailSectionCard(title = "历史记录", icon = Icons.Default.History) {
+                        Text(
+                            text = finding?.medicalHistory ?: "暂无历史记录",
+                            color = TextSub,
                             fontSize = 14.sp,
                             modifier = Modifier.padding(top = 8.dp)
                         )
-                    } else {
-                        finding.relatedReports.forEach { report ->
-                            Row(
-                                modifier = Modifier.padding(top = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    Icons.Default.Description,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                    tint = ColorBlueIcon
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = report,
-                                    color = ColorBlueIcon,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
+                    }
+                }
+
+                item(key = "reports") {
+                    DetailSectionCard(title = "相关报告", icon = Icons.Default.FolderOpen) {
+                        if (finding?.relatedReports.isNullOrEmpty()) {
+                            Text(
+                                "暂无关联报告",
+                                color = Color.LightGray,
+                                fontSize = 14.sp,
+                                modifier = Modifier.padding(top = 8.dp)
+                            )
+                        } else {
+                            finding.relatedReports.forEach { report ->
+                                Row(
+                                    modifier = Modifier.padding(top = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Default.Description,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = ColorBlueIcon
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = report,
+                                        color = ColorBlueIcon,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                DetailSectionCard(title = "日常建议", icon = Icons.Default.Lightbulb) {
-                    Text(
-                        text = finding?.recommendations ?: "请咨询医生获取专业建议。",
-                        color = TextSub,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
+                item(key = "advice") {
+                    DetailSectionCard(title = "日常建议", icon = Icons.Default.Lightbulb) {
+                        Text(
+                            text = finding?.recommendations ?: "请咨询医生获取专业建议。",
+                            color = TextSub,
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(32.dp))
+                item(key = "bottom-spacer") {
+                    Spacer(modifier = Modifier.height(32.dp))
+                }
             }
         }
     }

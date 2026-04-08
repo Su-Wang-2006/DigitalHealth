@@ -93,7 +93,7 @@ data class ChatSession(
 // =======================
 //   主界面
 // =======================
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ChatScreen(
     onBack: () -> Unit,
@@ -120,10 +120,12 @@ fun ChatScreen(
 
     var inputText by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+    val isImeVisible = WindowInsets.isImeVisible
 
     var showAttachmentSheet by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val shouldLockTimeline = isImeVisible || showAttachmentSheet
 
     var isVoiceMode by remember { mutableStateOf(false) }
     var isRecording by remember { mutableStateOf(false) }
@@ -168,6 +170,12 @@ fun ChatScreen(
     LaunchedEffect(messages.size, isAiThinking) {
         if (messages.isNotEmpty()) {
             listState.animateScrollToItem(messages.size - 1)
+        }
+    }
+
+    LaunchedEffect(shouldLockTimeline, messages.size) {
+        if (shouldLockTimeline && messages.isNotEmpty()) {
+            listState.scrollToItem(messages.size - 1)
         }
     }
 
@@ -264,9 +272,25 @@ fun ChatScreen(
                         .background(Brush.verticalGradient(PageBlueGradient))
                         .padding(innerPadding)
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp)
+                            .padding(horizontal = 18.dp)
+                            .clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.4f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
+                        userScrollEnabled = !shouldLockTimeline,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
@@ -290,29 +314,35 @@ fun ChatScreen(
 
                         if (isAiThinking) {
                             item {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.Start,
-                                    verticalAlignment = Alignment.CenterVertically
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = Color.White.copy(alpha = 0.92f),
+                                    shadowElevation = 4.dp
                                 ) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = primaryBlue,
-                                        modifier = Modifier.size(28.dp).padding(end = 8.dp)
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.Start,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(
-                                            Icons.Default.AutoAwesome,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.padding(6.dp)
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = primaryBlue.copy(alpha = 0.12f),
+                                            modifier = Modifier.size(28.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.AutoAwesome,
+                                                contentDescription = null,
+                                                tint = primaryBlue,
+                                                modifier = Modifier.padding(6.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = "健康助手正在思考中...",
+                                            fontSize = 13.sp,
+                                            color = TextSecondary,
+                                            modifier = Modifier.padding(start = 10.dp)
                                         )
                                     }
-                                    Text(
-                                        text = "数康宝智能助手正在思考...",
-                                        fontSize = 13.sp,
-                                        color = TextSecondary,
-                                        modifier = Modifier.padding(start = 4.dp)
-                                    )
                                 }
                             }
                         }
@@ -574,17 +604,16 @@ fun ChatTopBar(onBack: () -> Unit, onMenuClick: () -> Unit) {
             IconButton(onClick = onBack) {
                 Icon(Icons.Default.ArrowBackIosNew, "返回", tint = TextPrimary, modifier = Modifier.size(20.dp))
             }
-            Spacer(modifier = Modifier.width(4.dp))
-            Surface(shape = CircleShape, color = skyBlue.copy(alpha = 0.15f), modifier = Modifier.size(38.dp)) {
-                Icon(Icons.Default.AutoAwesome, null, tint = primaryBlue, modifier = Modifier.padding(8.dp))
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text("健康助手", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = TextPrimary.copy(alpha = 0.85f))
-                Text("实时在线", fontSize = 12.sp, color = primaryBlue, fontWeight = FontWeight.Medium)
-            }
+            Text(
+                text = "健康问答",
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Center,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
+            )
             IconButton(onClick = onMenuClick) {
-                Icon(Icons.Default.Menu, "历史记录", tint = TextPrimary, modifier = Modifier.size(26.dp))
+                Icon(Icons.Default.Menu, "侧边栏", tint = TextPrimary, modifier = Modifier.size(24.dp))
             }
         }
     }
@@ -608,10 +637,13 @@ fun ChatInputBar(
     onAddClick: () -> Unit
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
-        color = Color.White,
-        shadowElevation = 8.dp,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        color = Color.White.copy(alpha = 0.94f),
+        shadowElevation = 14.dp,
+        shape = RoundedCornerShape(28.dp)
     ) {
         Row(
             modifier = Modifier
@@ -673,7 +705,7 @@ fun ChatInputBar(
                                 isRecording -> voiceRed.copy(alpha = 0.1f)
                                 else -> surfaceGray
                             },
-                            shape = RoundedCornerShape(22.dp),
+                            shape = RoundedCornerShape(24.dp),
                             border = if (isRecording) {
                                 androidx.compose.foundation.BorderStroke(1.dp, voiceRed)
                             } else null
@@ -704,11 +736,13 @@ fun ChatInputBar(
                     } else {
                         Surface(
                             color = surfaceGray,
-                            shape = RoundedCornerShape(22.dp),
+                            shape = RoundedCornerShape(24.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Box(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
                                 contentAlignment = Alignment.CenterStart
                             ) {
                                 if (text.isEmpty()) {
@@ -739,7 +773,8 @@ fun ChatInputBar(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .background(primaryBlue, CircleShape)
+                            .clip(CircleShape)
+                            .background(Brush.linearGradient(listOf(primaryBlue, skyBlue)))
                             .clickable { onSend() },
                         contentAlignment = Alignment.Center
                     ) {
@@ -767,8 +802,6 @@ fun ChatInputBar(
     }
 }
 
-// =======================
-//   渚?杈?鏍?鎶?灞?// =======================
 @Composable
 fun HistoryDrawerContent(
     sessions: List<ChatSession>,
@@ -784,18 +817,9 @@ fun HistoryDrawerContent(
         Column(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
-                    .padding(horizontal = 20.dp, vertical = 24.dp)
+                    .padding(start = 20.dp, top = 48.dp, end = 20.dp, bottom = 36.dp)
                     .statusBarsPadding()
             ) {
-                Text(
-                    "历史会话",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = TextPrimary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(24.dp))
                 Surface(
                     onClick = onNewChat,
                     shape = RoundedCornerShape(16.dp),
@@ -811,35 +835,67 @@ fun HistoryDrawerContent(
                     ) {
                         Icon(Icons.Default.Add, null, tint = primaryBlue, modifier = Modifier.size(22.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("新建健康问答", fontSize = 15.sp, color = primaryBlue, fontWeight = FontWeight.Bold)
+                        Text("新对话", fontSize = 15.sp, color = primaryBlue, fontWeight = FontWeight.Bold)
                     }
                 }
             }
+            Text(
+                "历史会话",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = TextPrimary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                val groupedSessions = sessions.groupBy { it.dateCategory }
-                groupedSessions.forEach { (category, sessionList) ->
+                if (sessions.isEmpty()) {
                     item {
-                        Text(
-                            category,
-                            fontSize = 12.sp,
-                            color = TextSecondary,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 12.dp, top = 20.dp, bottom = 10.dp)
-                        )
+                        EmptyHistoryState()
                     }
-                    items(sessionList) { session ->
-                        HistoryItem(
-                            session = session,
-                            isActive = session.id == currentSessionId,
-                            onClick = { onSessionClick(session) }
-                        )
+                } else {
+                    val groupedSessions = sessions.groupBy { it.dateCategory }
+                    groupedSessions.forEach { (category, sessionList) ->
+                        item {
+                            Text(
+                                category,
+                                fontSize = 12.sp,
+                                color = TextSecondary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(start = 12.dp, top = 16.dp, bottom = 10.dp)
+                            )
+                        }
+                        items(sessionList) { session ->
+                            HistoryItem(
+                                session = session,
+                                isActive = session.id == currentSessionId,
+                                onClick = { onSessionClick(session) }
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun EmptyHistoryState() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "开始新会话后，记录会显示在这里。",
+            fontSize = 12.sp,
+            lineHeight = 18.sp,
+            color = TextSecondary,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -860,30 +916,19 @@ fun HistoryItem(session: ChatSession, isActive: Boolean, onClick: () -> Unit) {
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.Top
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.Default.ChatBubbleOutline, null, tint = iconTint, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    session.title,
-                    fontSize = 14.sp,
-                    color = contentColor,
-                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (session.subtitle.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        session.subtitle,
-                        fontSize = 12.sp,
-                        color = TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
+            Text(
+                session.title,
+                modifier = Modifier.weight(1f),
+                fontSize = 14.sp,
+                color = contentColor,
+                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             if (session.timeLabel.isNotBlank()) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
@@ -928,23 +973,6 @@ fun ChatBubble(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (message.isUser) Arrangement.End else Arrangement.Start
     ) {
-        if (!message.isUser) {
-            Surface(
-                shape = CircleShape,
-                color = primaryBlue,
-                modifier = Modifier
-                    .size(36.dp)
-                    .padding(end = 8.dp)
-            ) {
-                Icon(
-                    Icons.Default.AutoAwesome,
-                    null,
-                    tint = Color.White,
-                    modifier = Modifier.padding(8.dp)
-                )
-            }
-        }
-
         Column(
             horizontalAlignment = if (message.isUser) Alignment.End else Alignment.Start
         ) {
@@ -999,16 +1027,16 @@ fun VoiceBubble(
 
     Surface(
         modifier = Modifier
-            .widthIn(min = 80.dp, max = 200.dp)
+            .widthIn(min = 92.dp, max = 220.dp)
             .clickable { onClick() },
         shape = RoundedCornerShape(
-            topStart = 20.dp,
-            topEnd = 20.dp,
-            bottomStart = if (isUser) 20.dp else 4.dp,
-            bottomEnd = if (isUser) 4.dp else 20.dp
+            topStart = 22.dp,
+            topEnd = 22.dp,
+            bottomStart = if (isUser) 22.dp else 8.dp,
+            bottomEnd = if (isUser) 8.dp else 22.dp
         ),
-        color = if (isUser) primaryBlue else Color.White,
-        shadowElevation = if (isUser) 0.dp else 4.dp
+        color = if (isUser) primaryBlue else Color.White.copy(alpha = 0.96f),
+        shadowElevation = if (isUser) 0.dp else 6.dp
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -1085,16 +1113,16 @@ fun ImageBubble(
 ) {
     Surface(
         modifier = Modifier
-            .widthIn(max = 280.dp)
+            .widthIn(max = 292.dp)
             .clickable { onImageClick(imageUrl) },
         shape = RoundedCornerShape(
-            topStart = 20.dp,
-            topEnd = 20.dp,
-            bottomStart = if (isUser) 20.dp else 4.dp,
-            bottomEnd = if (isUser) 4.dp else 20.dp
+            topStart = 22.dp,
+            topEnd = 22.dp,
+            bottomStart = if (isUser) 22.dp else 8.dp,
+            bottomEnd = if (isUser) 8.dp else 22.dp
         ),
-        color = if (isUser) primaryBlue else Color.White,
-        shadowElevation = if (isUser) 0.dp else 4.dp
+        color = if (isUser) primaryBlue else Color.White.copy(alpha = 0.96f),
+        shadowElevation = if (isUser) 0.dp else 6.dp
     ) {
         Column {
             Box(modifier = Modifier.fillMaxWidth()) {
@@ -1146,19 +1174,19 @@ fun ImageBubble(
 @Composable
 fun TextBubble(text: String, isUser: Boolean) {
     Surface(
-        modifier = Modifier.widthIn(max = 260.dp),
+        modifier = Modifier.widthIn(max = 276.dp),
         shape = RoundedCornerShape(
-            topStart = 20.dp,
-            topEnd = 20.dp,
-            bottomStart = if (isUser) 20.dp else 4.dp,
-            bottomEnd = if (isUser) 4.dp else 20.dp
+            topStart = 22.dp,
+            topEnd = 22.dp,
+            bottomStart = if (isUser) 22.dp else 8.dp,
+            bottomEnd = if (isUser) 8.dp else 22.dp
         ),
-        color = if (isUser) primaryBlue else Color.White,
-        shadowElevation = if (isUser) 0.dp else 4.dp
+        color = if (isUser) primaryBlue else Color.White.copy(alpha = 0.96f),
+        shadowElevation = if (isUser) 0.dp else 6.dp
     ) {
         Text(
             text = text,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
             color = if (isUser) Color.White else Color.Black.copy(alpha = 0.85f),
             fontSize = 15.sp,
             lineHeight = 22.sp
@@ -1205,3 +1233,4 @@ fun AttachmentItem(icon: ImageVector, text: String, color: Color, onClick: () ->
         Text(text, fontSize = 12.sp, color = TextQuaternary, fontWeight = FontWeight.Medium)
     }
 }
+

@@ -5,6 +5,7 @@ import cn.andrew.digitalhealth.presentation.model.ArchiveItem
 data class UploadUiState(
     val errorMessage: String? = null,
     val isLoading: Boolean = false,
+    val currentMemberId: Long? = null,
     val archiveList: List<ArchiveItem> = emptyList(),
     val selectedArchiveItem: ArchiveItem? = null,
     val aiResult: String? = null,

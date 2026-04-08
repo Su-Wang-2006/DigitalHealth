@@ -13,5 +13,10 @@ data class Archive(
     val status: String?,
     val aiSummary: String?,
     val uploadTime: String?,
+    val processingStage: String? = null,
+    val structuredReady: Boolean = false,
+    val aiSummaryReady: Boolean = false,
+    val portraitReady: Boolean = false,
+    val isCompleted: Boolean = false,
     val structuredData: String? = null
 )

@@ -21,6 +21,8 @@ import cn.andrew.digitalhealth.presentation.ui.archive.state.UploadEffect
 import cn.andrew.digitalhealth.presentation.ui.archive.state.UploadUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -29,11 +31,14 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.util.UUID
 import javax.inject.Inject
 
 private const val TAG = "UploadViewModel"
+private const val MIN_ARCHIVE_LOADING_MS = 2000L
+private const val REPORT_DETAIL_POLL_INTERVAL_MS = 2000L
 
 @HiltViewModel
 class UploadViewModel @Inject constructor(
@@ -44,6 +49,8 @@ class UploadViewModel @Inject constructor(
     private val saveUploadTaskUseCase: SaveUploadTaskUseCase,
     private val removeUploadTaskUseCase: RemoveUploadTaskUseCase
 ) : ViewModel() {
+
+    private var reportDetailPollingJob: Job? = null
 
     private val _uiState = MutableStateFlow(UploadUiState())
     val uiState: StateFlow<UploadUiState> = _uiState.asStateFlow()
@@ -110,7 +117,7 @@ class UploadViewModel @Inject constructor(
 
                 if (response.code == 200) {
                     removeUploadTaskUseCase(taskId)
-                    fetchArchives(memberId)
+                    fetchArchives(memberId, force = true)
                 } else {
                     throw IllegalStateException(response.msg)
                 }
@@ -138,19 +145,35 @@ class UploadViewModel @Inject constructor(
             it.copy(
                 selectedArchiveItem = item,
                 aiResult = item.aiSummary,
-                structuredDataFormatted = formatStructuredData(item.structuredData)
+                structuredDataFormatted = item.structuredData
             )
         }
     }
 
-    fun fetchArchives(memberId: Long) {
+    fun fetchArchives(memberId: Long, force: Boolean = false) {
         viewModelScope.launch {
+            val currentState = _uiState.value
+            if (!force && currentState.currentMemberId == memberId && !currentState.isLoading) {
+                return@launch
+            }
+
+            val startedAt = System.currentTimeMillis()
             try {
                 _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-                val archiveList = fetchArchivesUseCase(memberId).map { it.toUiModel() }
+                val archiveList = withContext(Dispatchers.IO) {
+                    fetchArchivesUseCase(memberId)
+                        .map { it.toUiModel() }
+                        .sortedWith(
+                            compareByDescending<ArchiveItem> { it.uploadTime.orEmpty() }
+                                .thenByDescending { it.reportDate.orEmpty() }
+                                .thenByDescending { it.id }
+                        )
+                }
+                ensureMinimumArchiveLoading(startedAt)
                 _uiState.update { current ->
                     current.copy(
                         isLoading = false,
+                        currentMemberId = memberId,
                         archiveList = archiveList,
                         selectedArchiveItem = current.selectedArchiveItem?.let { selected ->
                             archiveList.find { it.id == selected.id } ?: selected
@@ -158,6 +181,7 @@ class UploadViewModel @Inject constructor(
                     )
                 }
             } catch (e: Exception) {
+                ensureMinimumArchiveLoading(startedAt)
                 AppLogger.e(TAG, "fetchArchives failed", e)
                 setError("获取档案列表失败: ${e.localizedMessage}")
             }
@@ -166,27 +190,28 @@ class UploadViewModel @Inject constructor(
 
     fun fetchReportDetail(reportId: Long) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isAnalyzing = true, errorMessage = null) }
-            try {
-                val item = fetchReportDetailUseCase(reportId)
-                if (item != null) {
-                    val archiveItem = item.toUiModel()
-                    _uiState.update {
-                        it.copy(
-                            isAnalyzing = false,
-                            selectedArchiveItem = archiveItem,
-                            aiResult = item.aiSummary,
-                            structuredDataFormatted = formatStructuredData(item.structuredData)
-                        )
-                    }
-                } else {
-                    setError("获取详情失败")
+            refreshReportDetail(reportId)
+        }
+    }
+
+    fun observeReportDetail(reportId: Long) {
+        reportDetailPollingJob?.cancel()
+        reportDetailPollingJob = viewModelScope.launch {
+            while (true) {
+                refreshReportDetail(reportId)
+                val currentItem = _uiState.value.selectedArchiveItem?.takeIf { it.id == reportId }
+                val isReady = currentItem?.structuredReady == true && currentItem.aiSummaryReady
+                if (isReady) {
+                    break
                 }
-            } catch (e: Exception) {
-                AppLogger.e(TAG, "fetchReportDetail failed", e)
-                setError("获取详情失败: ${e.message}")
+                delay(REPORT_DETAIL_POLL_INTERVAL_MS)
             }
         }
+    }
+
+    fun stopObservingReportDetail() {
+        reportDetailPollingJob?.cancel()
+        reportDetailPollingJob = null
     }
 
     fun clearError() {
@@ -204,5 +229,43 @@ class UploadViewModel @Inject constructor(
 
     private fun setError(message: String) {
         _uiState.update { it.copy(isLoading = false, isAnalyzing = false, errorMessage = message) }
+    }
+
+    private suspend fun refreshReportDetail(reportId: Long) {
+        _uiState.update { it.copy(isAnalyzing = true, errorMessage = null) }
+        try {
+            val item = fetchReportDetailUseCase(reportId)
+            if (item != null) {
+                val archiveItem = item.toUiModel()
+                _uiState.update { current ->
+                    current.copy(
+                        isAnalyzing = false,
+                        selectedArchiveItem = archiveItem,
+                        aiResult = item.aiSummary,
+                        structuredDataFormatted = item.structuredData,
+                        archiveList = current.archiveList.map { existing ->
+                            if (existing.id == archiveItem.id) archiveItem else existing
+                        }
+                    )
+                }
+            } else {
+                setError("获取详情失败")
+            }
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "fetchReportDetail failed", e)
+            setError("获取详情失败: ${e.message}")
+        }
+    }
+
+    private suspend fun ensureMinimumArchiveLoading(startedAt: Long) {
+        val remaining = MIN_ARCHIVE_LOADING_MS - (System.currentTimeMillis() - startedAt)
+        if (remaining > 0) {
+            delay(remaining)
+        }
+    }
+
+    override fun onCleared() {
+        reportDetailPollingJob?.cancel()
+        super.onCleared()
     }
 }

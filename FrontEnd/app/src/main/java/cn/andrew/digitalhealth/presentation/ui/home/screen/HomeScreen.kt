@@ -25,7 +25,6 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,13 +38,11 @@ import cn.andrew.digitalhealth.presentation.viewmodel.OrganViewModel
 import cn.andrew.digitalhealth.presentation.model.ArchiveItem
 import cn.andrew.digitalhealth.presentation.model.UploadTask
 import cn.andrew.digitalhealth.presentation.ui.archive.screen.createImageUri
-import cn.andrew.digitalhealth.presentation.ui.theme.DividerLight
+import cn.andrew.digitalhealth.presentation.ui.common.component.MainBottomBar
 import cn.andrew.digitalhealth.presentation.ui.theme.ErrorRedStrong
-import cn.andrew.digitalhealth.presentation.ui.theme.FabBlueGradient
 import cn.andrew.digitalhealth.presentation.ui.theme.LightBlueBackground
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceErrorSoft
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceInfoSoft
-import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceNeutral
 import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimary
 import cn.andrew.digitalhealth.presentation.ui.theme.ThemeBlue
 import cn.andrew.digitalhealth.presentation.ui.theme.ThemeBlueStrong
@@ -85,6 +82,8 @@ fun MainPageScreen(
     LaunchedEffect(selectedMemberId) {
         selectedMemberId?.let { mId ->
             metricViewModel.loadMemberMetrics(mId)
+            uploadViewModel.fetchArchives(mId)
+            organViewModel.fetchHealthPortrait(mId)
         }
     }
 
@@ -124,7 +123,7 @@ fun MainPageScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp, end = 12.dp, start = 12.dp)
                     ) {
-                        items(memberList) { member ->
+                        items(memberList, key = { it.id }) { member ->
                             cn.andrew.digitalhealth.presentation.ui.common.component.UserAvatarItem(
                                 name = member.name,
                                 isSelected = selectedMemberId == member.id,
@@ -153,13 +152,17 @@ fun MainPageScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             // 2. 极简功能导航栏
-            PremiumFolderTabs(selectedTab) { selectedTab = it }
+            ArchiveAwareFolderTabs(
+                selectedIndex = selectedTab,
+                uploadViewModel = uploadViewModel,
+                onTabSelected = { selectedTab = it }
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
 
             // 3. 内容展示区
             MainPageTabContent(
-                modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = 125.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = 95.dp),
                 selectedTab = selectedTab,
                 navController = navController,
                 memberViewModel = memberViewModel,
@@ -171,49 +174,19 @@ fun MainPageScreen(
 
         UploadTaskOverlay(uploadViewModel = uploadViewModel)
 
-        // 4. 底部导航栏
-        Box(
-            modifier = Modifier.fillMaxWidth().height(125.dp).align(Alignment.BottomCenter),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            Surface(modifier = Modifier.fillMaxWidth().height(95.dp), shape = RectangleShape, color = Color.White) {
-                Column {
-                    HorizontalDivider(thickness = 0.5.dp, color = DividerLight)
-                    Row(
-                        modifier = Modifier.fillMaxSize().navigationBarsPadding().padding(top = 20.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        cn.andrew.digitalhealth.presentation.ui.common.component.BottomNavItem(
-                            "健康",
-                            Icons.Rounded.Home,
-                            isSelected = true
-                        ) { }
-                        Spacer(modifier = Modifier.width(90.dp))
-                        cn.andrew.digitalhealth.presentation.ui.common.component.BottomNavItem(
-                            "我的",
-                            Icons.Rounded.Person,
-                            isSelected = false
-                        ) {
-                            navController.navigate("page/profile") {
-                                popUpTo("page/main") { inclusive = false }
-                            }
-                        }
-                    }
+        MainBottomBar(
+            isHomeSelected = true,
+            isProfileSelected = false,
+            onHomeClick = { },
+            onProfileClick = {
+                navController.navigate("page/profile") {
+                    popUpTo("page/main") { inclusive = false }
                 }
-            }
-            Box(
-                modifier = Modifier.align(Alignment.BottomCenter).offset(y = (-47).dp).size(64.dp)
-                    .background(SurfaceNeutral, CircleShape).padding(1.5.dp).clip(CircleShape)
-                    .background(Brush.linearGradient(FabBlueGradient))
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                        showCameraPopup = true
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.PhotoCamera, null, tint = Color.White, modifier = Modifier.size(30.dp))
-            }
-        }
+            },
+            onCameraClick = { showCameraPopup = true },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+
 
         cn.andrew.digitalhealth.presentation.ui.common.component.CameraActionPopup(
             isVisible = showCameraPopup,
@@ -339,7 +312,25 @@ fun GlobalUploadProgressCard(task: UploadTask, onDismiss: () -> Unit) {
 }
 
 @Composable
-fun PremiumFolderTabs(selectedIndex: Int, onTabSelected: (Int) -> Unit) {
+private fun ArchiveAwareFolderTabs(
+    selectedIndex: Int,
+    uploadViewModel: UploadViewModel,
+    onTabSelected: (Int) -> Unit
+) {
+    val uploadUiState by uploadViewModel.uiState.collectAsStateWithLifecycle()
+    PremiumFolderTabs(
+        selectedIndex = selectedIndex,
+        isArchiveRefreshing = uploadUiState.isLoading && uploadUiState.archiveList.isNotEmpty(),
+        onTabSelected = onTabSelected
+    )
+}
+
+@Composable
+fun PremiumFolderTabs(
+    selectedIndex: Int,
+    isArchiveRefreshing: Boolean,
+    onTabSelected: (Int) -> Unit
+) {
     val tabs = listOf("健康画像", "健康档案", "健康指标", "实时问答")
     val colorActive = TextPrimary
     val colorInactive = TextPrimary.copy(alpha = 0.4f)
@@ -354,11 +345,27 @@ fun PremiumFolderTabs(selectedIndex: Int, onTabSelected: (Int) -> Unit) {
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onTabSelected(index) },
                 contentAlignment = Alignment.Center
             ) {
-                Text(text = title, fontSize = 16.sp, color = textColor, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium, letterSpacing = 1.sp, modifier = Modifier.scale(textScale))
+                if (index == 1 && isArchiveRefreshing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        color = textColor,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text(
+                        text = title,
+                        fontSize = 16.sp,
+                        color = textColor,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        letterSpacing = 1.sp,
+                        modifier = Modifier.scale(textScale)
+                    )
+                }
             }
         }
     }
 }
+
 
 
 

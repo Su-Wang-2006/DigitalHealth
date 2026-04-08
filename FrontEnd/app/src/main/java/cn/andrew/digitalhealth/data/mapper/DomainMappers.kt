@@ -40,6 +40,11 @@ fun ArchiveItem.toDomain(): Archive = Archive(
     status = status,
     aiSummary = aiSummary,
     uploadTime = uploadTime,
+    processingStage = processingStage,
+    structuredReady = structuredReady,
+    aiSummaryReady = aiSummaryReady,
+    portraitReady = portraitReady,
+    isCompleted = isCompleted,
     structuredData = structuredData
 )
 
@@ -72,6 +77,11 @@ fun Archive.toDataModel(): ArchiveItem = ArchiveItem(
     status = status,
     aiSummary = aiSummary,
     uploadTime = uploadTime,
+    processingStage = processingStage,
+    structuredReady = structuredReady,
+    aiSummaryReady = aiSummaryReady,
+    portraitReady = portraitReady,
+    isCompleted = isCompleted,
     structuredData = structuredData
 )
 
@@ -180,7 +190,7 @@ private fun Map<String, Any>.toDomainFinding(): OrganFinding? {
                 ?.mapNotNull { it?.toString() }
                 .orEmpty(),
             recommendations = innerData["recommendations"]?.toString().orEmpty(),
-            date = "2026-03-10",
+            date = innerData["updatedAt"]?.toString().orEmpty(),
             abnormal = assessment == "需要注意" || assessment.contains("注意")
         )
     } catch (_: Exception) {

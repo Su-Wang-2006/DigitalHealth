@@ -70,6 +70,13 @@ public class HealthPortraitController {
                     }
                     try {
                         Map<String, Object> parsed = objectMapper.readValue(rawSummary, Map.class);
+                        Object organData = parsed.get(profile.getOrganName());
+                        if (organData instanceof Map<?, ?> organMap) {
+                            ((Map<String, Object>) organMap).put(
+                                    "updatedAt",
+                                    profile.getUpdatedAt() != null ? profile.getUpdatedAt().toString() : null
+                            );
+                        }
                         findingsList.add(parsed);
                     } catch (Exception exception) {
                         // Keep the response shape stable for the frontend by skipping invalid summaries.

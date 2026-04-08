@@ -46,6 +46,11 @@ data class ArchiveItem(
     val status: String?,
     val aiSummary: String?,
     val uploadTime: String?,
+    val processingStage: String? = null,
+    val structuredReady: Boolean = false,
+    val aiSummaryReady: Boolean = false,
+    val portraitReady: Boolean = false,
+    val isCompleted: Boolean = false,
     // 该字段只会在详情接口返回，列表接口里可能为 null
     val structuredData: String? = null
 )

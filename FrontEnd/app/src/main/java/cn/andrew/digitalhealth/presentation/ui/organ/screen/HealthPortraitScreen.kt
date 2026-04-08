@@ -1,12 +1,11 @@
 ﻿package cn.andrew.digitalhealth.presentation.ui.organ.screen
 
-import android.util.Log
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +19,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,8 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,8 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,19 +50,25 @@ import androidx.navigation.NavController
 import cn.andrew.digitalhealth.R
 import cn.andrew.digitalhealth.domain.entity.OrganFinding
 import cn.andrew.digitalhealth.presentation.ui.theme.GrayIndicator as ColorGray
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceInfoSoft
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceBlueTint
 import cn.andrew.digitalhealth.presentation.ui.theme.SuccessGreen as ColorGreen
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceErrorSoft
+import cn.andrew.digitalhealth.presentation.ui.theme.TextQuaternary
 import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimary
 import cn.andrew.digitalhealth.presentation.ui.theme.TextSecondaryDark
-import cn.andrew.digitalhealth.presentation.ui.theme.ThemeBlue
 import cn.andrew.digitalhealth.presentation.ui.theme.WarningOrange as ColorOrange
 import cn.andrew.digitalhealth.presentation.viewmodel.MemberViewModel
 import cn.andrew.digitalhealth.presentation.viewmodel.OrganViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 private val BgCard = Color.White
 private val TextMain = TextPrimary
+private val LeftBodyAreas = listOf("五官", "胸部", "生殖", "全身")
+private val RightBodyAreas = listOf("头部", "颈部", "腹部", "四肢")
+private val PortraitSubTabs = listOf("头部", "五官", "颈部", "胸部", "腹部", "生殖", "四肢", "全身")
 
 @Composable
 fun HealthPortraitContent(
@@ -80,154 +82,161 @@ fun HealthPortraitContent(
     LaunchedEffect(selectedMemberName) {
         val selectedMember = memberUiState.memberList.find { it.name == selectedMemberName }
         selectedMember?.id?.let { memberId ->
-            Log.d("PortraitUI", "切换成员: $selectedMemberName, ID: $memberId")
             organViewModel.fetchHealthPortrait(memberId)
         }
     }
 
     val figureImage = findFigureImage(memberViewModel)
-    val subTabs = listOf("头部", "五官", "颈部", "胸部", "腹部", "生殖", "四肢", "全身")
     var selectedSubTab by remember { mutableIntStateOf(0) }
 
-    val scrollState = rememberScrollState()
+    val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
-    var tabAreaOffsetY by remember { mutableFloatStateOf(0f) }
 
     val portraitData = organUiState.portraitData
-    val currentTabName = subTabs[selectedSubTab]
-    val currentCategory = portraitData?.categories?.find { it.typeName == currentTabName }
-    val findingsForUI = currentCategory?.findings.orEmpty()
-    val abnormalFindings = findingsForUI.filter { it.abnormal }
-    val healthyFindings = findingsForUI.filterNot { it.abnormal }
-
-    fun getStatusSpecs(typeName: String): Triple<String, Color, Boolean> {
-        val findings = portraitData?.categories?.find { it.typeName == typeName }?.findings.orEmpty()
-        if (findings.isEmpty()) return Triple("暂无数据", ColorGray, false)
-        val hasAbnormal = findings.any { it.abnormal }
-        return if (hasAbnormal) {
-            Triple("健康提醒", ColorOrange, true)
-        } else {
-            Triple("状况良好", ColorGreen, false)
+    val categoryByName = remember(portraitData) {
+        portraitData?.categories.orEmpty().associateBy { it.typeName }
+    }
+    val currentTabName = PortraitSubTabs[selectedSubTab]
+    val findingsForUI = remember(categoryByName, currentTabName) {
+        categoryByName[currentTabName]?.findings.orEmpty()
+    }
+    val abnormalFindings = remember(findingsForUI) {
+        findingsForUI.filter { it.abnormal }
+    }
+    val healthyFindings = remember(findingsForUI) {
+        findingsForUI.filterNot { it.abnormal }
+    }
+    val statusSpecsByName = remember(categoryByName) {
+        categoryByName.mapValues { (_, category) ->
+            val findings = category.findings
+            if (findings.isEmpty()) {
+                Triple("暂无数据", ColorGray, false)
+            } else if (findings.any { it.abnormal }) {
+                Triple("健康提醒", ColorOrange, true)
+            } else {
+                Triple("状况良好", ColorGreen, false)
+            }
         }
     }
 
     val switchToTabAndScroll: (String) -> Unit = { title ->
-        val index = subTabs.indexOf(title)
+        val index = PortraitSubTabs.indexOf(title)
         if (index != -1) {
             selectedSubTab = index
             coroutineScope.launch {
-                scrollState.animateScrollTo(tabAreaOffsetY.toInt())
+                listState.animateScrollToItem(1)
             }
         }
     }
 
-    Column(
+    LazyColumn(
         modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(scrollState)
+            .fillMaxSize(),
+        state = listState
     ) {
-        Box(modifier = Modifier.fillMaxWidth().height(350.dp)) {
-            Image(
-                painter = painterResource(id = figureImage),
-                contentDescription = "3D Character",
-                modifier = Modifier.size(320.dp).align(Alignment.Center),
-                contentScale = ContentScale.Fit
-            )
+        item(key = "portrait-figure") {
+            Box(modifier = Modifier.fillMaxWidth().height(350.dp)) {
+                Image(
+                    painter = painterResource(id = figureImage),
+                    contentDescription = "3D Character",
+                    modifier = Modifier.size(320.dp).align(Alignment.Center),
+                    contentScale = ContentScale.Fit
+                )
 
-            Column(
-                modifier = Modifier.align(Alignment.CenterStart).offset(y = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                listOf("五官", "胸部", "生殖", "全身").forEach { name ->
-                    val (label, color, alert) = getStatusSpecs(name)
-                    StatusCard(name, label, color, true, hasAlert = alert, onClick = { switchToTabAndScroll(name) })
+                Column(
+                    modifier = Modifier.align(Alignment.CenterStart).offset(y = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    LeftBodyAreas.forEach { name ->
+                        val (label, color, alert) = statusSpecsByName[name] ?: Triple("暂无数据", ColorGray, false)
+                        StatusCard(name, label, color, true, hasAlert = alert, onClick = { switchToTabAndScroll(name) })
+                    }
                 }
-            }
 
-            Column(
-                modifier = Modifier.align(Alignment.CenterEnd).offset(y = (-10).dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                listOf("头部", "颈部", "腹部", "四肢").forEach { name ->
-                    val (label, color, alert) = getStatusSpecs(name)
-                    StatusCard(name, label, color, false, hasAlert = alert, onClick = { switchToTabAndScroll(name) })
+                Column(
+                    modifier = Modifier.align(Alignment.CenterEnd).offset(y = (-10).dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    RightBodyAreas.forEach { name ->
+                        val (label, color, alert) = statusSpecsByName[name] ?: Triple("暂无数据", ColorGray, false)
+                        StatusCard(name, label, color, false, hasAlert = alert, onClick = { switchToTabAndScroll(name) })
+                    }
                 }
             }
         }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                .background(Color.White)
-                .onGloballyPositioned { coordinates -> tabAreaOffsetY = coordinates.positionInParent().y }
-                .padding(top = 16.dp, bottom = 40.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                subTabs.forEachIndexed { index, title ->
-                    Text(
-                        text = title,
-                        fontSize = 15.sp,
-                        color = if (selectedSubTab == index) TextMain else ColorGray,
-                        fontWeight = if (selectedSubTab == index) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) {
-                                selectedSubTab = index
-                            }
-                            .padding(vertical = 8.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
+        item(key = "portrait-content") {
             Column(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 330.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 24.dp)
+                    .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .background(Color.White)
+                    .padding(top = 16.dp, bottom = 40.dp)
             ) {
-                if (organUiState.isLoading) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(150.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(color = ColorGreen)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    PortraitSubTabs.forEachIndexed { index, title ->
+                        Text(
+                            text = title,
+                            fontSize = 15.sp,
+                            color = if (selectedSubTab == index) TextMain else ColorGray,
+                            fontWeight = if (selectedSubTab == index) FontWeight.Bold else FontWeight.Normal,
+                            modifier = Modifier
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
+                                    selectedSubTab = index
+                                }
+                                .padding(vertical = 8.dp)
+                        )
                     }
-                } else if (findingsForUI.isEmpty()) {
-                    Spacer(modifier = Modifier.height(40.dp))
-                    cn.andrew.digitalhealth.presentation.ui.archive.screen.EmptyStateIllustration()
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(text = "暂无数据展示", color = ColorGray, fontSize = 13.sp)
-                } else {
-                    HealthSection(
-                        title = "异常参考",
-                        titleColor = ColorOrange,
-                        findings = abnormalFindings,
-                        onCardClick = { finding ->
-                            navController.navigate("organ_report/${finding.organName}")
-                        }
-                    )
+                }
 
-                    if (abnormalFindings.isNotEmpty() && healthyFindings.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(20.dp))
+
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 330.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (organUiState.isLoading) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().height(150.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(color = ColorGreen)
+                        }
+                    } else if (findingsForUI.isEmpty()) {
+                        Spacer(modifier = Modifier.height(40.dp))
+                        cn.andrew.digitalhealth.presentation.ui.archive.screen.EmptyStateIllustration()
                         Spacer(modifier = Modifier.height(16.dp))
-                    }
+                        Text(text = "暂无数据展示", color = ColorGray, fontSize = 13.sp)
+                    } else {
+                        HealthSection(
+                            title = "异常参考",
+                            titleColor = ColorOrange,
+                            findings = abnormalFindings,
+                            onCardClick = { finding ->
+                                navController.navigate("organ_report/${finding.organName}")
+                            }
+                        )
 
-                    HealthSection(
-                        title = "健康参考",
-                        titleColor = ColorGreen,
-                        findings = healthyFindings,
-                        onCardClick = { finding ->
-                            navController.navigate("organ_report/${finding.organName}")
+                        if (abnormalFindings.isNotEmpty() && healthyFindings.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(16.dp))
                         }
-                    )
-                    Spacer(modifier = Modifier.height(60.dp))
+
+                        HealthSection(
+                            title = "健康参考",
+                            titleColor = ColorGreen,
+                            findings = healthyFindings,
+                            onCardClick = { finding ->
+                                navController.navigate("organ_report/${finding.organName}")
+                            }
+                        )
+                        Spacer(modifier = Modifier.height(60.dp))
+                    }
                 }
             }
         }
@@ -242,18 +251,30 @@ fun HealthSection(
     onCardClick: (OrganFinding) -> Unit
 ) {
     if (findings.isEmpty()) return
+    val isHealthySection = title == "健康参考"
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Text(text = title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = titleColor)
         Spacer(modifier = Modifier.height(12.dp))
         findings.forEach { finding ->
-            HealthCard(finding = finding, onClick = { onCardClick(finding) })
+            HealthCard(
+                finding = finding,
+                isHealthySection = isHealthySection,
+                onClick = { onCardClick(finding) }
+            )
             Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }
 
 @Composable
-fun HealthCard(finding: OrganFinding, onClick: () -> Unit) {
+fun HealthCard(
+    finding: OrganFinding,
+    isHealthySection: Boolean,
+    onClick: () -> Unit
+) {
+    val titleText = buildHealthCardTitle(finding = finding, isHealthySection = isHealthySection)
+    val summaryText = finding.summaryText.ifBlank { "暂无总结" }
+    val updateDate = finding.date.extractDateText()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -261,18 +282,100 @@ fun HealthCard(finding: OrganFinding, onClick: () -> Unit) {
             .clickable { onClick() }
             .padding(16.dp)
     ) {
-        Text(text = "${finding.organName}状态分析", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextMain)
+        Text(
+            text = titleText,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = TextMain,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = finding.summaryText,
+            text = summaryText,
             fontSize = 13.sp,
             color = TextSecondaryDark,
             lineHeight = 18.sp,
-            maxLines = 3,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(text = finding.date, fontSize = 12.sp, color = ColorGray)
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = "$updateDate",
+            fontSize = 12.sp,
+            color = TextQuaternary
+        )
+    }
+}
+
+private fun buildHealthCardTitle(finding: OrganFinding, isHealthySection: Boolean): String {
+    val summary = finding.summaryText.normalizeSummary()
+    return if (isHealthySection) {
+        val organLabel = "${finding.organName}功能良好"
+        if (summary.isBlank()) organLabel else "$organLabel（$summary）"
+    } else {
+        extractAbnormalTitle(finding, summary)
+    }
+}
+
+private fun extractAbnormalTitle(finding: OrganFinding, normalizedSummary: String): String {
+    val candidate = sequenceOf(
+        normalizedSummary.substringBefore("。"),
+        normalizedSummary.substringBefore("；"),
+        normalizedSummary.substringBefore("，"),
+        normalizedSummary.substringBefore(","),
+        finding.overallAssessment.normalizeSummary()
+    ).map { it.trim(' ', '（', '）', '(', ')') }
+        .firstOrNull { it.isNotBlank() }
+
+    return candidate ?: finding.organName
+}
+
+private fun String.normalizeSummary(): String {
+    return replace("\n", "")
+        .replace("\r", "")
+        .replace("整体来看", "")
+        .replace("综合来看", "")
+        .replace("提示", "")
+        .trim()
+}
+
+private fun String.extractDateText(): String {
+    val match = Regex("\\d{4}-\\d{2}-\\d{2}").find(this)
+    return match?.value ?: "未知"
+}
+
+@Composable
+private fun StatusBadge(
+    borderColor: Color,
+    symbol: String? = null
+) {
+    Box(
+        modifier = Modifier
+            .size(11.dp)
+            .border(1.dp, borderColor, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        if (symbol != null) {
+            Text(
+                text = symbol,
+                color = borderColor,
+                fontSize = 7.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+private fun TitleStatusBadge(
+    statusColor: Color,
+    hasAlert: Boolean
+) {
+    when {
+        hasAlert -> StatusBadge(borderColor = ColorOrange, symbol = "!")
+        statusColor == ColorGreen -> StatusBadge(borderColor = ColorGreen, symbol = "✓")
+        else -> StatusBadge(borderColor = ColorGray)
     }
 }
 
@@ -308,25 +411,19 @@ fun StatusCard(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-
-
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(7.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(text = title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextMain)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Spacer(modifier = Modifier.width(0.5.dp))
+                        TitleStatusBadge(statusColor = statusColor, hasAlert = hasAlert)
+                        Text(text = title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = statusColor)
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = status, fontSize = 10.sp, color = statusColor, maxLines = 1)
-                        if (hasAlert) {
-                            Box(
-                                modifier = Modifier
-                                    .padding(start = 2.dp)
-                                    .size(10.dp)
-                                    .background(statusColor, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("!", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
+                        Text(text = status, fontSize = 12.sp, color = statusColor, maxLines = 1)
                     }
                 }
                 Icon(

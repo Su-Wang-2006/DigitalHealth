@@ -28,6 +28,11 @@ fun Archive.toUiModel(): ArchiveItem = ArchiveItem(
     status = status,
     aiSummary = aiSummary,
     uploadTime = uploadTime,
+    processingStage = processingStage,
+    structuredReady = structuredReady,
+    aiSummaryReady = aiSummaryReady,
+    portraitReady = portraitReady,
+    isCompleted = isCompleted,
     structuredData = structuredData
 )
 

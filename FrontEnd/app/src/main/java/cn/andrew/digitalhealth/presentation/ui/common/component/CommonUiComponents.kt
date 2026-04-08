@@ -56,6 +56,7 @@ fun BottomNavItem(title: String, icon: ImageVector, isSelected: Boolean, onClick
 
     Column(
         modifier = Modifier
+            .offset(y = animatedOffset)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null
@@ -68,7 +69,6 @@ fun BottomNavItem(title: String, icon: ImageVector, isSelected: Boolean, onClick
             tint = color,
             modifier = Modifier
                 .size(26.dp)
-                .offset(y = animatedOffset)
                 .graphicsLayer(scaleX = scale, scaleY = scale)
         )
 
@@ -79,17 +79,6 @@ fun BottomNavItem(title: String, icon: ImageVector, isSelected: Boolean, onClick
             fontSize = 12.sp,
             color = color,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-        )
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Box(
-            modifier = Modifier
-                .width(if (isSelected) 10.dp else 0.dp)
-                .height(2.5.dp)
-                .clip(CircleShape)
-                .background(ThemeBlueToken)
-                .animateContentSize()
         )
     }
 }

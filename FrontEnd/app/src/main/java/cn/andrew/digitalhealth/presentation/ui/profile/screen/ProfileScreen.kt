@@ -6,7 +6,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -21,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -32,8 +30,7 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import cn.andrew.digitalhealth.presentation.model.MemberItem
 import cn.andrew.digitalhealth.presentation.ui.archive.screen.createImageUri
-import cn.andrew.digitalhealth.presentation.ui.theme.DividerLight
-import cn.andrew.digitalhealth.presentation.ui.theme.FabBlueGradient
+import cn.andrew.digitalhealth.presentation.ui.common.component.MainBottomBar
 import cn.andrew.digitalhealth.presentation.ui.theme.LightBlueBackground
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceBluePill
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceCardSoft
@@ -310,88 +307,19 @@ fun ProfilePageScreen(
         }
 
         // 底部栏内联实现，悬浮在页面下方
-        val barHeight = 95.dp
-        val buttonSize = 64.dp
-        val containerHeight = 125.dp
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(containerHeight)
-                .align(Alignment.BottomCenter),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            // 底部容器
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(barHeight),
-                shape = RectangleShape,
-                color = Color.White
-            ) {
-                Column {
-                    HorizontalDivider(thickness = 0.5.dp, color = DividerLight)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .navigationBarsPadding()
-                            .padding(top = 20.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        // 左侧按钮：健康
-                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            cn.andrew.digitalhealth.presentation.ui.common.component.BottomNavItem(
-                                "健康",
-                                Icons.Rounded.Home,
-                                isSelected = false
-                            ) {
-                                navController.navigate("page/main") {
-                                    popUpTo("page/profile") { inclusive = true }
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.width(90.dp))
-
-                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            cn.andrew.digitalhealth.presentation.ui.common.component.BottomNavItem(
-                                "我的",
-                                Icons.Rounded.Person,
-                                isSelected = true
-                            ) {
-                            }
-                        }
-                    }
+        MainBottomBar(
+            isHomeSelected = false,
+            isProfileSelected = true,
+            onHomeClick = {
+                navController.navigate("page/main") {
+                    popUpTo("page/profile") { inclusive = true }
                 }
-            }
+            },
+            onProfileClick = { },
+            onCameraClick = { showCameraPopup = true },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
 
-            // 中间相机按钮
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .offset(y = (-47).dp)
-                    .size(buttonSize)
-                    .background(SurfaceNeutral, CircleShape)
-                    .padding(1.5.dp)
-                    .clip(CircleShape)
-                    .background(
-                        brush = Brush.linearGradient(FabBlueGradient)
-                    )
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { showCameraPopup = true },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.PhotoCamera,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(30.dp)
-                )
-            }
-        }
 
         // CameraPopup 叠在最上层
         cn.andrew.digitalhealth.presentation.ui.common.component.CameraActionPopup(
@@ -440,4 +368,5 @@ private fun buildProfileSubtitle(member: MemberItem?): String {
 
     return "$genderText | $ageText"
 }
+
 

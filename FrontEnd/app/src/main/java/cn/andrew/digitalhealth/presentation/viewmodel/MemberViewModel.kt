@@ -16,6 +16,7 @@ import cn.andrew.digitalhealth.presentation.ui.common.component.calculateAge
 import cn.andrew.digitalhealth.presentation.ui.member.state.MemberEffect
 import cn.andrew.digitalhealth.presentation.ui.member.state.MemberUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 private const val TAG = "MemberViewModel"
@@ -60,7 +62,9 @@ class MemberViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-                val primaryMember = fetchPrimaryMemberUseCase()?.toUiModel()
+                val primaryMember = withContext(Dispatchers.IO) {
+                    fetchPrimaryMemberUseCase()?.toUiModel()
+                }
                 _uiState.update { current ->
                     resolveSelection(current.copy(primaryMember = primaryMember, isLoading = false))
                 }
@@ -75,7 +79,9 @@ class MemberViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-                val memberList = fetchMemberListUseCase().map { it.toUiModel() }
+                val memberList = withContext(Dispatchers.IO) {
+                    fetchMemberListUseCase().map { it.toUiModel() }
+                }
                 _uiState.update { current ->
                     resolveSelection(current.copy(memberList = memberList, isLoading = false))
                 }
@@ -90,8 +96,12 @@ class MemberViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             try {
-                val primaryMember = fetchPrimaryMemberUseCase()?.toUiModel()
-                val memberList = fetchMemberListUseCase().map { it.toUiModel() }
+                val primaryMember = withContext(Dispatchers.IO) {
+                    fetchPrimaryMemberUseCase()?.toUiModel()
+                }
+                val memberList = withContext(Dispatchers.IO) {
+                    fetchMemberListUseCase().map { it.toUiModel() }
+                }
                 _uiState.update { current ->
                     resolveSelection(
                         current.copy(
@@ -138,7 +148,9 @@ class MemberViewModel @Inject constructor(
                 ).toUiModel()
 
                 if (response.code == 200) {
-                    val memberList = fetchMemberListUseCase().map { it.toUiModel() }
+                    val memberList = withContext(Dispatchers.IO) {
+                        fetchMemberListUseCase().map { it.toUiModel() }
+                    }
                     _uiState.update { current ->
                         resolveSelection(
                             current.copy(

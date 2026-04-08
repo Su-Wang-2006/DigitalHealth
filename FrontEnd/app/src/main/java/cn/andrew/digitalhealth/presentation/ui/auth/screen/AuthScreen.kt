@@ -1,5 +1,6 @@
 package cn.andrew.digitalhealth.presentation.ui.auth.screen
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,22 +13,27 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PhoneIphone
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -42,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -51,16 +58,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import cn.andrew.digitalhealth.presentation.ui.auth.state.AuthEffect
 import cn.andrew.digitalhealth.presentation.ui.theme.BrandBlue
 import cn.andrew.digitalhealth.presentation.ui.theme.BrandBlueSoft
-import cn.andrew.digitalhealth.presentation.ui.theme.HeadGradient
 import cn.andrew.digitalhealth.presentation.ui.theme.PureBrandBlue
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceCard
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceGraySoft
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceInfoSoft
+import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimary
+import cn.andrew.digitalhealth.presentation.ui.theme.TextQuaternary
+import cn.andrew.digitalhealth.presentation.ui.theme.TextSecondary
 import cn.andrew.digitalhealth.presentation.viewmodel.AuthViewModel
 
 @Composable
@@ -79,90 +89,60 @@ fun LoginScreen(
         }
     }
 
-    AuthErrorDialog(
+    AuthScaffold(
+        eyebrow = "DIGITAL HEALTH",
+        title = "欢迎回来",
+        subtitle = "登录后继续查看健康画像、健康档案与实时问答。",
+        cardTitle = "账号密码登录",
+        footerText = "还没有账号？",
+        footerAction = "立即注册",
+        onFooterClick = onGoToRegister,
         errorMessage = uiState.errorMessage,
-        onDismiss = authViewModel::clearError
-    )
-
-    Column(modifier = Modifier.fillMaxSize().background(Color.White)) {
-        HeadDecoration()
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp)
-                .offset(y = (-30).dp)
-        ) {
-            Text(
-                text = "账号/密码登录",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.Black,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 30.dp)
+        onDismissError = authViewModel::clearError,
+        primaryButton = {
+            AuthPrimaryButton(
+                text = if (uiState.isLoading) "登录中..." else "登录",
+                loading = uiState.isLoading,
+                onClick = authViewModel::performLogin
             )
-
-            AuthInputItem(
-                onValueChange = authViewModel::onPhoneChanged,
-                text = uiState.phone,
-                hint = "请输入手机号",
-                icon = Icons.Default.PhoneIphone
-            )
-
-            Spacer(Modifier.height(16.dp))
-
-            AuthInputItem(
-                onValueChange = authViewModel::onPasswordChanged,
-                text = uiState.password,
-                hint = "请输入密码",
-                icon = Icons.Default.Lock,
-                isPassword = true
-            )
-
-            Spacer(Modifier.height(40.dp))
-
-            Button(
-                onClick = authViewModel::performLogin,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
-                shape = RoundedCornerShape(28.dp),
-                enabled = !uiState.isLoading
+        },
+        secondaryRow = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = if (uiState.isLoading) "登录中..." else "登录",
-                    fontSize = 18.sp,
-                    color = Color.White
+                Text("忘记密码", color = TextSecondary, fontSize = 13.sp)
+                Spacer(modifier = Modifier.width(10.dp))
+                Box(
+                    modifier = Modifier
+                        .size(4.dp)
+                        .clip(CircleShape)
+                        .background(TextSecondary.copy(alpha = 0.4f))
                 )
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                Text(
-                    text = "立即注册",
-                    color = Color.Gray,
-                    fontSize = 14.sp,
-                    modifier = Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { onGoToRegister() }
-                )
-
-                Text(" | ", color = Color.LightGray, fontSize = 14.sp)
-
-                Text(
-                    text = "忘记密码",
-                    color = Color.Gray,
-                    fontSize = 14.sp,
-                    modifier = Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { onGoToRegister() }
-                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text("使用手机号快速登录", color = TextSecondary, fontSize = 13.sp)
             }
         }
+    ) {
+        AuthInputItem(
+            onValueChange = authViewModel::onPhoneChanged,
+            text = uiState.phone,
+            hint = "请输入手机号",
+            label = "手机号",
+            icon = Icons.Default.PhoneIphone
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        AuthInputItem(
+            onValueChange = authViewModel::onPasswordChanged,
+            text = uiState.password,
+            hint = "请输入密码",
+            label = "密码",
+            icon = Icons.Default.Lock,
+            isPassword = true
+        )
     }
 }
 
@@ -182,90 +162,316 @@ fun RegisterScreen(
         }
     }
 
-    AuthErrorDialog(
+    AuthScaffold(
+        eyebrow = "NEW ACCOUNT",
+        title = "创建账号",
+        subtitle = "注册后即可录入成员信息，开始建立你的健康档案。",
+        cardTitle = "手机号注册",
+        footerText = "已经有账号？",
+        footerAction = "返回登录",
+        onFooterClick = onBack,
         errorMessage = uiState.errorMessage,
-        onDismiss = authViewModel::clearError
+        onDismissError = authViewModel::clearError,
+        primaryButton = {
+            AuthPrimaryButton(
+                text = if (uiState.isLoading) "注册中..." else "同意并继续",
+                loading = uiState.isLoading,
+                onClick = authViewModel::performRegister
+            )
+        },
+        secondaryRow = {
+            Surface(
+                color = SurfaceInfoSoft,
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Security,
+                        contentDescription = null,
+                        tint = BrandBlue,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "继续即表示你同意基础使用协议与隐私说明",
+                        color = TextQuaternary,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        }
+    ) {
+        AuthInputItem(
+            onValueChange = authViewModel::onPhoneChanged,
+            text = uiState.phone,
+            hint = "请输入手机号",
+            label = "手机号",
+            icon = Icons.Default.PhoneIphone
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        AuthInputItem(
+            onValueChange = authViewModel::onPasswordChanged,
+            text = uiState.password,
+            hint = "设置登录密码",
+            label = "密码",
+            icon = Icons.Default.Lock,
+            isPassword = true
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        AuthInputItem(
+            onValueChange = authViewModel::onConfirmPasswordChanged,
+            text = uiState.confirmPassword,
+            hint = "再次输入密码",
+            label = "确认密码",
+            icon = Icons.Default.Shield,
+            isPassword = true
+        )
+    }
+}
+
+@Composable
+private fun AuthScaffold(
+    eyebrow: String,
+    title: String,
+    subtitle: String,
+    cardTitle: String,
+    footerText: String,
+    footerAction: String,
+    onFooterClick: () -> Unit,
+    errorMessage: String?,
+    onDismissError: () -> Unit,
+    primaryButton: @Composable () -> Unit,
+    secondaryRow: @Composable () -> Unit,
+    formContent: @Composable () -> Unit
+) {
+    AuthErrorDialog(
+        errorMessage = errorMessage,
+        onDismiss = onDismissError
     )
 
-    Column(modifier = Modifier.fillMaxSize().background(Color.White)) {
-        HeadDecoration()
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFFF4F8FF),
+                        Color(0xFFE6F0FF),
+                        Color(0xFFFFFFFF)
+                    )
+                )
+            )
+    ) {
+        AuthBackgroundArtwork()
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp)
-                .offset(y = (-30).dp)
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp, vertical = 18.dp)
         ) {
-            Text(
-                text = "注册账号",
-                fontSize = 22.sp,
-                color = Color.Black,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 30.dp)
+            AuthHero(
+                eyebrow = eyebrow,
+                title = title,
+                subtitle = subtitle
             )
 
-            AuthInputItem(
-                onValueChange = authViewModel::onPhoneChanged,
-                text = uiState.phone,
-                hint = "请输入手机号",
-                icon = Icons.Default.PhoneIphone
-            )
+            Spacer(modifier = Modifier.height(22.dp))
 
-            Spacer(Modifier.height(16.dp))
-
-            AuthInputItem(
-                onValueChange = authViewModel::onPasswordChanged,
-                text = uiState.password,
-                hint = "请输入密码",
-                icon = Icons.Default.Lock,
-                isPassword = true
-            )
-
-            Spacer(Modifier.height(16.dp))
-
-            AuthInputItem(
-                onValueChange = authViewModel::onConfirmPasswordChanged,
-                text = uiState.confirmPassword,
-                hint = "请再次输入密码",
-                icon = Icons.Default.Shield,
-                isPassword = true
-            )
-
-            Spacer(Modifier.height(40.dp))
-
-            Button(
-                onClick = authViewModel::performRegister,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
-                shape = RoundedCornerShape(28.dp),
-                enabled = !uiState.isLoading
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(32.dp),
+                color = SurfaceCard.copy(alpha = 0.95f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.75f)),
+                shadowElevation = 10.dp
             ) {
-                Text(
-                    text = if (uiState.isLoading) "注册中..." else "同意并继续",
-                    fontSize = 18.sp,
-                    color = Color.White
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp, vertical = 24.dp)
+                ) {
+                    Text(
+                        text = cardTitle,
+                        color = TextPrimary,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "为保护你的健康数据，认证后才可继续访问。",
+                        color = TextSecondary,
+                        fontSize = 13.sp,
+                        lineHeight = 20.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    formContent()
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    primaryButton()
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    secondaryRow()
+                }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                Text("已有账号？", color = Color.Gray, fontSize = 14.sp)
-
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = "前往登录",
+                    text = footerText,
+                    color = TextSecondary,
+                    fontSize = 14.sp
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = footerAction,
                     color = BrandBlue,
                     fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
-                    ) { onBack() }
+                    ) { onFooterClick() }
                 )
             }
+
+            Spacer(modifier = Modifier.height(20.dp))
         }
+    }
+}
+
+@Composable
+private fun AuthHero(
+    eyebrow: String,
+    title: String,
+    subtitle: String
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 8.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = Color.White.copy(alpha = 0.7f),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.9f))
+        ) {
+            Text(
+                text = eyebrow,
+                color = BrandBlue,
+                fontSize = 11.sp,
+                letterSpacing = 1.5.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Text(
+            text = title,
+            color = TextPrimary,
+            fontSize = 34.sp,
+            lineHeight = 40.sp,
+            fontWeight = FontWeight.ExtraBold
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text(
+            text = subtitle,
+            color = TextQuaternary,
+            fontSize = 15.sp,
+            lineHeight = 24.sp
+        )
+    }
+}
+
+@Composable
+private fun AuthBackgroundArtwork() {
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    BrandBlueSoft.copy(alpha = 0.30f),
+                    Color.Transparent
+                )
+            ),
+            radius = size.width * 0.55f,
+            center = Offset(size.width * 0.12f, size.height * 0.10f)
+        )
+
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFF96D8FF).copy(alpha = 0.24f),
+                    Color.Transparent
+                )
+            ),
+            radius = size.width * 0.60f,
+            center = Offset(size.width * 0.95f, size.height * 0.22f)
+        )
+
+        drawCircle(
+            color = Color.White.copy(alpha = 0.65f),
+            radius = 24.dp.toPx(),
+            center = Offset(size.width * 0.82f, size.height * 0.15f)
+        )
+
+        drawCircle(
+            color = Color.White.copy(alpha = 0.40f),
+            radius = 10.dp.toPx(),
+            center = Offset(size.width * 0.16f, size.height * 0.30f)
+        )
+    }
+}
+
+@Composable
+private fun AuthPrimaryButton(
+    text: String,
+    loading: Boolean,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(58.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
+        shape = RoundedCornerShape(22.dp),
+        enabled = !loading
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                color = Color.White,
+                strokeWidth = 2.dp
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+        }
+
+        Text(
+            text = text,
+            fontSize = 17.sp,
+            color = Color.White,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
@@ -279,80 +485,10 @@ private fun AuthErrorDialog(errorMessage: String?, onDismiss: () -> Unit) {
         text = { Text(errorMessage) },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("确定")
+                Text("确定", color = BrandBlue)
             }
         }
     )
-}
-
-@Composable
-fun HeadDecoration() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(280.dp)
-            .background(Brush.verticalGradient(HeadGradient))
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(
-                color = BrandBlueSoft.copy(alpha = 0.08f),
-                radius = 420f,
-                center = Offset(size.width * 0.92f, size.height * 0.35f)
-            )
-
-            drawCircle(
-                color = BrandBlueSoft.copy(alpha = 0.12f),
-                radius = 180f,
-                center = Offset(size.width * 0.82f, size.height * 0.75f)
-            )
-
-            drawCircle(
-                color = BrandBlueSoft.copy(alpha = 0.05f),
-                radius = 60f,
-                center = Offset(size.width * 0.15f, size.height * 0.2f)
-            )
-        }
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = 32.dp, top = 40.dp)
-        ) {
-            Text(
-                text = "HELLO,",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = Color.Black.copy(alpha = 0.8f)
-            )
-
-            Spacer(Modifier.height(4.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "欢迎使用",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.Black.copy(alpha = 0.8f)
-                )
-
-                Spacer(Modifier.width(8.dp))
-
-                Surface(
-                    color = BrandBlueSoft,
-                    shape = RoundedCornerShape(20.dp),
-                    shadowElevation = 4.dp
-                ) {
-                    Text(
-                        text = "数康智汇",
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -360,59 +496,90 @@ fun AuthInputItem(
     onValueChange: (String) -> Unit,
     text: String,
     hint: String,
+    label: String,
     icon: ImageVector,
     isPassword: Boolean = false
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
 
-    Surface(
-        modifier = Modifier.fillMaxWidth().height(56.dp),
-        color = SurfaceGraySoft,
-        shape = RoundedCornerShape(28.dp)
-    ) {
-        Row(
-            Modifier.padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            color = TextQuaternary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+        )
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(62.dp),
+            color = SurfaceGraySoft,
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, Color(0xFFDCE7FA))
         ) {
-            Icon(icon, null, tint = Color.Gray, modifier = Modifier.size(20.dp))
-
-            Spacer(Modifier.width(12.dp))
-
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (text.isEmpty()) {
-                    Text(hint, color = Color.LightGray, fontSize = 15.sp)
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(BrandBlue.copy(alpha = 0.10f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = BrandBlue,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
 
-                BasicTextField(
-                    value = text,
-                    singleLine = true,
-                    onValueChange = onValueChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    cursorBrush = PureBrandBlue,
-                    textStyle = TextStyle(fontSize = 15.sp, color = Color.Black),
-                    visualTransformation = if (isPassword && !passwordVisible) {
-                        PasswordVisualTransformation()
-                    } else {
-                        VisualTransformation.None
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = if (isPassword) KeyboardType.Password else KeyboardType.Phone
-                    )
-                )
-            }
+                Spacer(Modifier.width(12.dp))
 
-            if (isPassword) {
-                IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                    Icon(
-                        imageVector = if (passwordVisible) {
-                            Icons.Default.Visibility
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (text.isEmpty()) {
+                        Text(hint, color = TextSecondary.copy(alpha = 0.85f), fontSize = 15.sp)
+                    }
+
+                    BasicTextField(
+                        value = text,
+                        singleLine = true,
+                        onValueChange = onValueChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        cursorBrush = PureBrandBlue,
+                        textStyle = TextStyle(
+                            fontSize = 15.sp,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        visualTransformation = if (isPassword && !passwordVisible) {
+                            PasswordVisualTransformation()
                         } else {
-                            Icons.Default.VisibilityOff
+                            VisualTransformation.None
                         },
-                        contentDescription = null,
-                        tint = Color.LightGray,
-                        modifier = Modifier.size(20.dp)
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = if (isPassword) KeyboardType.Password else KeyboardType.Phone
+                        )
                     )
+                }
+
+                if (isPassword) {
+                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Icon(
+                            imageVector = if (passwordVisible) {
+                                Icons.Default.Visibility
+                            } else {
+                                Icons.Default.VisibilityOff
+                            },
+                            contentDescription = null,
+                            tint = TextSecondary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }

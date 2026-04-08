@@ -1,16 +1,14 @@
 ﻿package cn.andrew.digitalhealth.presentation.ui.archive.screen
 
-import android.util.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,15 +25,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -45,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import cn.andrew.digitalhealth.presentation.viewmodel.MemberViewModel
 import cn.andrew.digitalhealth.core.network.NetworkConfig.BASE_URL
 import cn.andrew.digitalhealth.presentation.model.ArchiveItem
@@ -52,6 +57,7 @@ import cn.andrew.digitalhealth.presentation.ui.theme.LightBlueSurface as LightBl
 import cn.andrew.digitalhealth.presentation.ui.theme.TextMuted as TextGray
 import cn.andrew.digitalhealth.presentation.ui.theme.BorderNeutral
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceDoc
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceBlueTint
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceLine
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceNeutral
 import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimary
@@ -59,7 +65,9 @@ import cn.andrew.digitalhealth.presentation.ui.theme.TextTertiary
 import cn.andrew.digitalhealth.presentation.ui.theme.ThemeBlue
 import cn.andrew.digitalhealth.presentation.viewmodel.UploadViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.platform.LocalContext
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HealthArchiveContent(
     memberViewModel: MemberViewModel,
@@ -70,26 +78,51 @@ fun HealthArchiveContent(
     val uploadUiState by uploadViewModel.uiState.collectAsStateWithLifecycle()
     val selectedMemberName = memberUiState.selectedMemberName
     val archiveList = uploadUiState.archiveList
+    val isLoading = uploadUiState.isLoading
+    val selectedMemberId = memberUiState.memberList.find { it.name == selectedMemberName }?.id
+    val pullToRefreshState = rememberPullToRefreshState()
 
-    Log.d("ArchiveUI", "当前选中的成员是: $selectedMemberName")
     LaunchedEffect(selectedMemberName) {
-        val selectedMember = memberUiState.memberList.find { it.name == selectedMemberName }
-        selectedMember?.id?.let { memberId ->
-            Log.d("ArchiveUI", "切换成员成功，开始请求 ID 为 $memberId 的档案")
+        selectedMemberId?.let { memberId ->
             uploadViewModel.fetchArchives(memberId = memberId)
         }
     }
 
-    Log.d("ArchiveUI", "archiveList: $archiveList")
+    PullToRefreshBox(
+        isRefreshing = isLoading,
+        state = pullToRefreshState,
+        onRefresh = {
+            selectedMemberId?.let { memberId ->
+                uploadViewModel.fetchArchives(memberId = memberId, force = true)
+            }
+        },
+        indicator = {}
+    ) {
+        when {
+            isLoading && archiveList.isEmpty() -> ArchiveLoadingView()
+            archiveList.isEmpty() -> EmptyArchiveView()
+            else -> ArchiveCardList(
+                list = archiveList,
+                uploadViewModel = uploadViewModel,
+                onNavigateToDetail = onNavigateToDetail
+            )
+        }
+    }
+}
 
-    if (archiveList.isEmpty()) {
-        EmptyArchiveView()
-    } else {
-        ArchiveCardList(
-            list = archiveList,
-            uploadViewModel = uploadViewModel,
-            onNavigateToDetail = onNavigateToDetail
-        )
+@Composable
+fun ArchiveLoadingView() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(LightBlueBg, Color.White)
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator(color = ThemeBlue)
     }
 }
 
@@ -203,7 +236,11 @@ fun ArchiveCardList(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 2.dp, start = 4.dp, end = 16.dp)
     ) {
-        itemsIndexed(list) { index, item ->
+        itemsIndexed(
+            items = list,
+            key = { _, item -> item.id },
+            contentType = { _, _ -> "archive_record" }
+        ) { index, item ->
             ArchiveRecordCard(
                 item = item,
                 isLast = index == list.size - 1,
@@ -221,60 +258,60 @@ fun ArchiveRecordCard(
     uploadViewModel: UploadViewModel,
     onDetailClick: (ArchiveItem) -> Unit
 ) {
-    Row(
+    val context = LocalContext.current
+    val uploadDate = remember(item.uploadTime) { item.uploadTime?.substring(0, 10) ?: "未知" }
+    val titleText = remember(item.hospitalName, item.diagnosis) { item.buildArchiveTitle() }
+    val departmentText = remember(item.department) { item.department.orEmpty().ifBlank { "未分类" } }
+    val diagnosisText = remember(item.diagnosis) { item.compactDiagnosis() }
+    val previewModel = remember(item.filePath) {
+        item.filePath?.let { path ->
+            val data = if (path.startsWith("http")) path else "${BASE_URL}/storage/$path"
+            ImageRequest.Builder(context)
+                .data(data)
+                .size(124)
+                .crossfade(false)
+                .build()
+        }
+    }
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.width(20.dp)
-        ) {
-            Box(
-                modifier = Modifier.height(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(14.dp)
-                        .background(ThemeBlue.copy(alpha = 0.2f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .background(ThemeBlue, CircleShape)
-                    )
-                }
-            }
+            .drawBehind {
+                val centerX = 7.dp.toPx()
+                val outerRadius = 7.dp.toPx()
+                val innerRadius = 4.dp.toPx()
+                val dotCenterY = 12.dp.toPx()
 
-            if (!isLast) {
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .width(1.5.dp)
-                ) {
+                drawCircle(
+                    color = ThemeBlue.copy(alpha = 0.2f),
+                    radius = outerRadius,
+                    center = Offset(centerX, dotCenterY)
+                )
+                drawCircle(
+                    color = ThemeBlue,
+                    radius = innerRadius,
+                    center = Offset(centerX, dotCenterY)
+                )
+
+                if (!isLast) {
                     drawLine(
                         color = BorderNeutral,
-                        start = Offset(size.width / 2, 0f),
-                        end = Offset(size.width / 2, size.height),
+                        start = Offset(centerX, 24.dp.toPx()),
+                        end = Offset(centerX, size.height),
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f),
-                        strokeWidth = size.width
+                        strokeWidth = 1.5.dp.toPx()
                     )
                 }
             }
-        }
-
-        Spacer(modifier = Modifier.width(5.dp))
-
-        // 右侧内容
+    ) {
         Column(
             modifier = Modifier
-                .weight(1f)
+                .fillMaxWidth()
+                .padding(start = 25.dp)
                 .padding(bottom = 24.dp)
         ) {
             Text(
-                text = "上传时间：${item.uploadTime?.substring(0, 10) ?: "未知"}",
+                text = "上传时间：$uploadDate",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
                 color = TextTertiary,
@@ -284,68 +321,142 @@ fun ArchiveRecordCard(
             )
 
             Spacer(modifier = Modifier.height(18.dp))
-            Log.d("图片路径", "${item.filePath}")
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = Color.White,
-                shadowElevation = 3.dp
+                shadowElevation = 2.dp
             ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier
+                        .border(1.dp, ThemeBlue.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
+                        .padding(16.dp)
                 ) {
-                    AsyncImage(
-                        model = item.filePath?.let { path ->
-                            if (path.startsWith("http")) path else "${BASE_URL}/storage/$path"
-                        },
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(80.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(SurfaceNeutral),
-                        contentScale = ContentScale.Crop
-                    )
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text(
-                            text = "${item.hospitalName ?: "未知医院"}病历解读",
+                            text = titleText,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimary
+                            color = TextPrimary,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "科室：${item.department ?: "未分类"}",
-                            fontSize = 13.sp,
-                            color = TextTertiary
-                        )
-                        Text(
-                            text = "诊断：${item.diagnosis ?: "待分析"}",
-                            fontSize = 13.sp,
-                            color = TextTertiary
-                        )
+
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = SurfaceBlueTint
+                        ) {
+                            Text(
+                                text = item.reportType.orEmpty().ifBlank { "报告" },
+                                fontSize = 11.sp,
+                                color = ThemeBlue,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
                     }
 
-                    Button(
-                        onClick = {
-                            uploadViewModel.selectArchiveItem(item)
-                            uploadViewModel.fetchReportDetail(item.id)
-                            onDetailClick(item)
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = ThemeBlue),
-                        shape = RoundedCornerShape(18.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        modifier = Modifier.height(34.dp)
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("AI解读", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                        AsyncImage(
+                            model = previewModel,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(62.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(SurfaceNeutral),
+                            contentScale = ContentScale.Crop
+                        )
+
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ArchiveMetaLine("科室", departmentText)
+                            ArchiveMetaLine("诊断", diagnosisText)
+                        }
+
+                        Button(
+                            onClick = {
+                                uploadViewModel.selectArchiveItem(item)
+                                onDetailClick(item)
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = ThemeBlue),
+                            shape = RoundedCornerShape(18.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp),
+                            modifier = Modifier
+                                .height(34.dp)
+                                .padding(start = 10.dp)
+                        ) {
+                            Text("AI解读", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ArchiveMetaLine(label: String, value: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = "$label:",
+            fontSize = 12.sp,
+            color = TextTertiary,
+            fontWeight = FontWeight.Medium
+        )
+        Text(
+            text = value,
+            fontSize = 12.sp,
+            color = TextPrimary,
+            maxLines = 1
+        )
+    }
+}
+
+private fun ArchiveItem.buildArchiveTitle(): String {
+    val hospital = hospitalName.orEmpty().ifBlank { "医疗报告" }
+    val diagnosis = compactDiagnosis()
+    return if (diagnosis == "待分析") {
+        "${hospital}解读"
+    } else {
+        "${hospital}${diagnosis}解读"
+    }
+}
+
+private fun ArchiveItem.compactDiagnosis(): String {
+    val raw = diagnosis.orEmpty()
+        .replace("\n", " ")
+        .replace("\r", " ")
+        .replace("初步诊断", "")
+        .replace("诊断", "")
+        .replace("：", " ")
+        .replace(":", " ")
+        .trim()
+
+    if (raw.isBlank()) return "待分析"
+
+    val shortText = raw
+        .split("，", ",", "；", ";", "。", "、", "/", "|")
+        .map { it.trim() }
+        .firstOrNull { it.isNotBlank() }
+        .orEmpty()
+
+    return shortText.take(12).ifBlank { "待分析" }
 }
 

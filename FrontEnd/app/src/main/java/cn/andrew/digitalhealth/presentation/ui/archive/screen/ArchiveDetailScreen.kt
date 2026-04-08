@@ -1,6 +1,5 @@
 ﻿package cn.andrew.digitalhealth.presentation.ui.archive.screen
 
-import android.util.Log
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
@@ -25,12 +24,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import cn.andrew.digitalhealth.core.network.NetworkConfig.BASE_URL
 import cn.andrew.digitalhealth.presentation.model.ArchiveItem
 import cn.andrew.digitalhealth.presentation.ui.theme.ArchiveDetailGradient
@@ -42,6 +43,9 @@ import cn.andrew.digitalhealth.presentation.ui.theme.ThemeBlue
 import cn.andrew.digitalhealth.presentation.ui.theme.DividerLight
 import cn.andrew.digitalhealth.presentation.viewmodel.UploadViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -49,6 +53,13 @@ private val MainBlue = ThemeBlue
 private val UnselectedTabBg = SurfaceGray
 private val SubTextColor = TextMuted
 private val TitleTextColor = TextPrimary
+private const val MIN_SECTION_LOADING_MS = 2000L
+private const val PARSED_SECTION_CACHE_LIMIT = 24
+
+private data class AiRenderConfig(
+    val collapseSingleValueTitles: Set<String> = emptySet(),
+    val listStyleRootTitles: Set<String> = emptySet()
+)
 
 // --- 斜切形状定义 ---
 private const val SLANT_WIDTH_PX = 60f
@@ -69,6 +80,22 @@ val RightTabShape = GenericShape { size, _ ->
     close()
 }
 
+private object ParsedSectionCache {
+    private val cache = object : LinkedHashMap<String, List<HierarchicalSection>>(PARSED_SECTION_CACHE_LIMIT, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<HierarchicalSection>>): Boolean {
+            return size > PARSED_SECTION_CACHE_LIMIT
+        }
+    }
+
+    @Synchronized
+    fun get(key: String): List<HierarchicalSection>? = cache[key]
+
+    @Synchronized
+    fun put(key: String, value: List<HierarchicalSection>) {
+        cache[key] = value
+    }
+}
+
 @Composable
 fun AIReportDetailScreen(
     item: ArchiveItem,
@@ -76,21 +103,27 @@ fun AIReportDetailScreen(
     onBack: () -> Unit
 ) {
     val uploadUiState by uploadViewModel.uiState.collectAsStateWithLifecycle()
+    val detailItem = uploadUiState.selectedArchiveItem?.takeIf { it.id == item.id } ?: item
+    var isContentReady by remember(item.id) { mutableStateOf(false) }
 
     LaunchedEffect(item.id) {
-        uploadViewModel.fetchReportDetail(item.id)
+        uploadViewModel.observeReportDetail(item.id)
+        delay(16L)
+        isContentReady = true
+    }
+
+    DisposableEffect(item.id) {
+        onDispose {
+            uploadViewModel.stopObservingReportDetail()
+        }
     }
 
     var selectedTab by remember { mutableIntStateOf(0) }
-    LaunchedEffect(item.filePath) {
-        Log.d("PhotoDebug", "原始 filePath 字符串: ${item.filePath}")
-    }
-
     // --- 图片预览相关状态 ---
     var showGallery by remember { mutableStateOf(false) }
     // 解析图片路径：假设多张图片以逗号分隔，并拼接成完整 URL
-    val imageList = remember(item.filePath) {
-        item.filePath?.split(",")?.map {
+    val imageList = remember(detailItem.filePath) {
+        detailItem.filePath?.split(",")?.map {
             val path = it.trim()
             if (path.startsWith("http")) path else "${BASE_URL}/storage/$path"
         } ?: emptyList()
@@ -118,41 +151,67 @@ fun AIReportDetailScreen(
                 Text(text = "报告详情", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TitleTextColor)
             }
 
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // 鎶ュ憡鍗＄墖 - 澧炲姞鐐瑰嚮鍥炶皟
-                item {
-                    ReportHeaderCard(item) {
-                        if (imageList.isNotEmpty()) showGallery = true
-                    }
-                }
-
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White)
-                    ) {
-                        PerfectSlantTabs(selectedTab) { selectedTab = it }
-
-                        when (selectedTab) {
-                            0 -> BasicInfoContent(
-                                structuredData = uploadUiState.structuredDataFormatted,
-                                isLoading = uploadUiState.isAnalyzing
-                            )
-                            1 -> AIInterpretationContent(
-                                aiSummary = uploadUiState.aiResult,
-                                isLoading = uploadUiState.isAnalyzing
-                            )
+            if (isContentReady) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    item {
+                        ReportHeaderCard(detailItem) {
+                            if (imageList.isNotEmpty()) showGallery = true
                         }
                     }
-                }
 
-                item { Spacer(modifier = Modifier.height(40.dp)) }
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color.White)
+                        ) {
+                            PerfectSlantTabs(selectedTab) { selectedTab = it }
+
+                            when (selectedTab) {
+                                0 -> BasicInfoContent(
+                                    structuredData = uploadUiState.structuredDataFormatted,
+                                    isLoading = !detailItem.structuredReady,
+                                    loadingText = detailItem.basicInfoLoadingText()
+                                )
+                                1 -> AIInterpretationContent(
+                                    aiSummary = uploadUiState.aiResult,
+                                    reportType = detailItem.reportType,
+                                    isLoading = !detailItem.aiSummaryReady,
+                                    loadingText = detailItem.aiSummaryLoadingText()
+                                )
+                            }
+                        }
+                    }
+
+                    item { Spacer(modifier = Modifier.height(40.dp)) }
+                }
+            } else {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = MainBlue,
+                            strokeWidth = 2.5.dp,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "解读加载中",
+                            fontSize = 14.sp,
+                            color = SubTextColor
+                        )
+                    }
+                }
             }
         }
 
@@ -168,8 +227,16 @@ fun AIReportDetailScreen(
 
 @Composable
 fun ReportHeaderCard(item: ArchiveItem, onImageClick: () -> Unit) {
+    val context = LocalContext.current
     val firstImagePath = item.filePath?.split(",")?.firstOrNull()?.trim() ?: ""
     val imageUrl = if (firstImagePath.startsWith("http")) firstImagePath else "${BASE_URL}/storage/$firstImagePath"
+    val previewModel = remember(imageUrl) {
+        ImageRequest.Builder(context)
+            .data(imageUrl)
+            .size(160)
+            .crossfade(false)
+            .build()
+    }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -191,7 +258,7 @@ fun ReportHeaderCard(item: ArchiveItem, onImageClick: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // 点击图片触发预览
                 AsyncImage(
-                    model = imageUrl,
+                    model = previewModel,
                     contentDescription = "病历图片",
                     modifier = Modifier
                         .size(80.dp)
@@ -381,19 +448,29 @@ fun TabLabel(text: String, isSelected: Boolean) {
 @Composable
 fun BasicInfoContent(
     structuredData: String?,
-    isLoading: Boolean
+    isLoading: Boolean,
+    loadingText: String
 ) {
     Column(modifier = Modifier.padding(16.dp)) {
         if (isLoading) {
-            Box(modifier = Modifier.fillMaxWidth().height(150.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = MainBlue)
-            }
+            ReportSectionLoading(
+                title = "基本信息功能进行中",
+                description = loadingText
+            )
         } else if (structuredData.isNullOrEmpty()) {
             Text(text = "暂无结构化数据", fontSize = 14.sp, color = Color.Gray, modifier = Modifier.padding(vertical = 20.dp))
         } else {
-            val sections = remember(structuredData) { parseStructuredDataToSections(structuredData) }
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                sections.forEach { section -> HierarchicalSection(section, isBasicInfo = true) }
+            val sections by rememberParsedSections(
+                cacheKey = "basic:$structuredData",
+                rawText = structuredData,
+                parser = ::parseStructuredDataToSections
+            )
+            if (sections == null) {
+                InlineSectionLoading(text = "内容加载中")
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    sections.orEmpty().forEach { section -> HierarchicalSection(section, isBasicInfo = true) }
+                }
             }
         }
     }
@@ -404,20 +481,132 @@ fun BasicInfoContent(
 @Composable
 fun AIInterpretationContent(
     aiSummary: String?,
-    isLoading: Boolean
+    reportType: String?,
+    isLoading: Boolean,
+    loadingText: String
 ) {
     Column(modifier = Modifier.padding(16.dp)) {
         if (isLoading) {
-            Box(modifier = Modifier.fillMaxWidth().height(150.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = MainBlue)
-            }
+            ReportSectionLoading(
+                title = "AI 解读功能进行中",
+                description = loadingText
+            )
         } else if (aiSummary.isNullOrEmpty()) {
             Text(text = "暂无 AI 解读", fontSize = 14.sp, color = Color.Gray, modifier = Modifier.padding(vertical = 20.dp))
         } else {
-            val sections = remember(aiSummary) { parseAiSummaryToHierarchicalSections(aiSummary) }
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                sections.forEach { section -> HierarchicalSection(section, isBasicInfo = false) }
+            val sections by rememberParsedSections(
+                cacheKey = "ai:$aiSummary",
+                rawText = aiSummary,
+                parser = ::parseAiSummaryToHierarchicalSections
+            )
+            if (sections == null) {
+                InlineSectionLoading(text = "内容加载中")
+            } else {
+                val renderConfig = remember(reportType) { aiRenderConfigFor(reportType) }
+                val normalizedSections = remember(sections, renderConfig) {
+                    normalizeAiSections(sections.orEmpty(), renderConfig)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    normalizedSections.forEach { section ->
+                        HierarchicalSection(
+                            section = section,
+                            isBasicInfo = false,
+                            renderConfig = renderConfig
+                        )
+                    }
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun rememberParsedSections(
+    cacheKey: String,
+    rawText: String,
+    parser: (String) -> List<HierarchicalSection>
+): State<List<HierarchicalSection>?> {
+    val cachedSections = remember(cacheKey) { ParsedSectionCache.get(cacheKey) }
+    return produceState<List<HierarchicalSection>?>(initialValue = cachedSections, cacheKey, rawText) {
+        if (cachedSections != null) {
+            value = cachedSections
+            return@produceState
+        }
+        val startedAt = System.currentTimeMillis()
+        val parsedSections = withContext(Dispatchers.Default) {
+            parser(rawText)
+        }
+        val remaining = MIN_SECTION_LOADING_MS - (System.currentTimeMillis() - startedAt)
+        if (remaining > 0) {
+            delay(remaining)
+        }
+        ParsedSectionCache.put(cacheKey, parsedSections)
+        value = parsedSections
+    }
+}
+
+@Composable
+private fun InlineSectionLoading(text: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        CircularProgressIndicator(
+            color = MainBlue,
+            strokeWidth = 2.5.dp,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = text,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = SubTextColor
+        )
+    }
+}
+
+@Composable
+private fun ReportSectionLoading(
+    title: String,
+    description: String
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(150.dp),
+        shape = RoundedCornerShape(14.dp),
+        color = MainBlue.copy(alpha = 0.05f),
+        border = BorderStroke(1.dp, MainBlue.copy(alpha = 0.10f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            CircularProgressIndicator(
+                color = MainBlue,
+                strokeWidth = 2.5.dp,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = title,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TitleTextColor
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = description,
+                fontSize = 13.sp,
+                color = SubTextColor
+            )
         }
     }
 }
@@ -435,13 +624,15 @@ private fun parseStructuredDataToSections(jsonString: String): List<Hierarchical
             processJsonNode(key, value, 0, result)
         }
     } catch (e: Exception) {
-        result.add(HierarchicalSection("原始数据", jsonString))
+        jsonString.normalizedDisplayText()?.let {
+            result.add(HierarchicalSection("原始数据", it))
+        }
     }
     return result
 }
 
 private fun processJsonNode(key: String, value: Any?, level: Int, result: MutableList<HierarchicalSection>) {
-    val title = key.replace("_", " ")
+    val title = key.normalizedSectionTitle() ?: return
     when (value) {
         is JSONObject -> {
             val children = mutableListOf<HierarchicalSection>()
@@ -450,28 +641,51 @@ private fun processJsonNode(key: String, value: Any?, level: Int, result: Mutabl
                 val k = keys.next()
                 processJsonNode(k, value.get(k), level + 1, children)
             }
-            result.add(HierarchicalSection(title = title, children = children, level = level))
+            if (children.isNotEmpty()) {
+                result.add(HierarchicalSection(title = title, children = children, level = level))
+            }
         }
         is JSONArray -> {
             val children = mutableListOf<HierarchicalSection>()
             for (i in 0 until value.length()) {
                 val item = value.opt(i)
                 if (item is JSONObject) {
+                    val itemChildren = mutableListOf<HierarchicalSection>()
                     val itemKeys = item.keys()
                     while (itemKeys.hasNext()) {
                         val ik = itemKeys.next()
-                        processJsonNode(ik, item.get(ik), level + 1, children)
+                        processJsonNode(ik, item.get(ik), level + 1, itemChildren)
+                    }
+                    if (itemChildren.isNotEmpty()) {
+                        children.add(
+                            HierarchicalSection(
+                                title = "",
+                                children = itemChildren,
+                                level = level + 1,
+                                isArrayItem = true
+                            )
+                        )
                     }
                 } else {
-                    children.add(HierarchicalSection(title = "条目", content = item.toString(), level = level + 1))
+                    item?.toString()?.normalizedDisplayText()?.let { text ->
+                        children.add(
+                            HierarchicalSection(
+                                title = "",
+                                content = text,
+                                level = level + 1,
+                                isArrayItem = true
+                            )
+                        )
+                    }
                 }
             }
-            result.add(HierarchicalSection(title = title, children = children, level = level))
+            if (children.isNotEmpty()) {
+                result.add(HierarchicalSection(title = title, children = children, level = level))
+            }
         }
         else -> {
-            val strValue = value?.toString() ?: ""
-            if (strValue != "null" && strValue.isNotEmpty()) {
-                result.add(HierarchicalSection(title = title, content = strValue, level = level))
+            value?.toString()?.normalizedDisplayText()?.let { text ->
+                result.add(HierarchicalSection(title = title, content = text, level = level))
             }
         }
     }
@@ -499,42 +713,259 @@ private fun parseAiSummaryToHierarchicalSections(jsonString: String): List<Hiera
     return result
 }
 
+private fun String.normalizedSectionTitle(): String? {
+    val normalized = replace("_", " ").trim()
+    return normalized.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+}
+
+private fun String.normalizedDisplayText(): String? {
+    val normalized = trim()
+    return normalized.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+}
+
 // ==================== 通用 UI 组件 ====================
 
 data class HierarchicalSection(
     val title: String,
     val content: String? = null,
     val children: List<HierarchicalSection> = emptyList(),
-    val level: Int = 0
+    val level: Int = 0,
+    val isArrayItem: Boolean = false
 )
 
 @Composable
-fun HierarchicalSection(section: HierarchicalSection, isBasicInfo: Boolean) {
-    Column {
-        if (section.level == 0) {
-            InfoSectionHeader(section.title)
-        } else if (section.content != null) {
-            InfoEntry(section.title, section.content)
-        } else {
-            Text(
-                text = section.title,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                color = TitleTextColor,
-                modifier = Modifier.padding(start = (section.level * 8).dp, top = 8.dp, bottom = 4.dp)
-            )
+private fun HierarchicalSection(
+    section: HierarchicalSection,
+    isBasicInfo: Boolean,
+    preferListStyle: Boolean = false,
+    forceNestedStyle: Boolean = false,
+    renderConfig: AiRenderConfig = AiRenderConfig(),
+    ancestorTitles: List<String> = emptyList()
+) {
+    val currentPath = if (section.title.isBlank()) ancestorTitles else ancestorTitles + section.title
+    val useListStyle = preferListStyle || renderConfig.shouldUseListStyle(currentPath)
+
+    when {
+        section.level == 0 -> {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFFFAFCFF),
+                border = BorderStroke(1.dp, MainBlue.copy(alpha = 0.08f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    InfoSectionHeader(section.title)
+                    if (section.content != null) {
+                        SectionPrimaryText(
+                            text = section.content,
+                            preferListStyle = useListStyle
+                        )
+                    }
+                    if (section.children.isNotEmpty()) {
+                        SectionChildren(
+                            section = section,
+                            isBasicInfo = isBasicInfo,
+                            preferListStyle = useListStyle,
+                            renderConfig = renderConfig,
+                            ancestorTitles = currentPath
+                        )
+                    }
+                }
+            }
         }
-
-        section.children.forEach { child -> HierarchicalSection(child, isBasicInfo) }
-
-        if (section.level == 0 && section.children.isNotEmpty()) {
-            HorizontalDivider(thickness = 0.5.dp, color = DividerLight, modifier = Modifier.padding(vertical = 8.dp))
+        section.content != null && !forceNestedStyle -> {
+            if (useListStyle) {
+                AdviceListItem(
+                    text = buildListText(section.title, section.content)
+                )
+            } else {
+                InfoEntry(label = section.title, value = section.content)
+            }
+        }
+        else -> {
+            NestedSectionCard(
+                section = section,
+                isBasicInfo = isBasicInfo,
+                preferListStyle = useListStyle,
+                renderConfig = renderConfig,
+                ancestorTitles = currentPath
+            )
         }
     }
 }
 
 @Composable
-fun InfoLine(label: String, value: String) {
+private fun NestedSectionCard(
+    section: HierarchicalSection,
+    isBasicInfo: Boolean,
+    preferListStyle: Boolean,
+    renderConfig: AiRenderConfig,
+    ancestorTitles: List<String>
+) {
+    val shape = when {
+        isBasicInfo -> RoundedCornerShape(14.dp)
+        section.level == 1 -> RoundedCornerShape(14.dp)
+        else -> RoundedCornerShape(12.dp)
+    }
+    val containerColor = when {
+        section.isArrayItem -> MainBlue.copy(alpha = 0.045f)
+        isBasicInfo -> Color.White
+        section.level == 1 -> Color(0xFFFFFFFF)
+        else -> Color(0xFFF8FAFD)
+    }
+    val borderColor = when {
+        section.isArrayItem -> MainBlue.copy(alpha = 0.08f)
+        isBasicInfo -> DividerLight.copy(alpha = 0.7f)
+        section.level == 1 -> MainBlue.copy(alpha = 0.08f)
+        else -> DividerLight.copy(alpha = 0.55f)
+    }
+    val titleFontSize = when {
+        isBasicInfo -> 14.sp
+        section.level == 1 -> 15.sp
+        else -> 14.sp
+    }
+    val titleWeight = if (!isBasicInfo && section.level == 1) FontWeight.Bold else FontWeight.SemiBold
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Column(
+            modifier = Modifier.padding(
+                horizontal = if (!isBasicInfo && section.level == 1) 15.dp else 14.dp,
+                vertical = if (!isBasicInfo && section.level == 1) 13.dp else 12.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(if (!isBasicInfo && section.level == 1) 12.dp else 10.dp)
+        ) {
+            if (section.title.isNotBlank()) {
+                if (!isBasicInfo && section.level == 1 && !preferListStyle) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(MainBlue.copy(alpha = 0.85f))
+                        )
+                        Text(
+                            text = section.title,
+                            fontSize = titleFontSize,
+                            fontWeight = titleWeight,
+                            color = TitleTextColor
+                        )
+                    }
+                } else {
+                    Text(
+                        text = section.title,
+                        fontSize = titleFontSize,
+                        fontWeight = titleWeight,
+                        color = TitleTextColor
+                    )
+                }
+            }
+            if (section.content != null) {
+                SectionPrimaryText(
+                    text = if (preferListStyle) buildListText("", section.content) else section.content,
+                    preferListStyle = preferListStyle
+                )
+            }
+            if (section.children.isNotEmpty()) {
+                SectionChildren(
+                    section = section,
+                    isBasicInfo = isBasicInfo,
+                    preferListStyle = preferListStyle,
+                    renderConfig = renderConfig,
+                    ancestorTitles = ancestorTitles
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionChildren(
+    section: HierarchicalSection,
+    isBasicInfo: Boolean,
+    preferListStyle: Boolean,
+    renderConfig: AiRenderConfig,
+    ancestorTitles: List<String>
+) {
+    val useUnifiedNestedStyle = !isBasicInfo && section.children.any { it.children.isNotEmpty() }
+
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        section.children.forEachIndexed { index, child ->
+            HierarchicalSection(
+                section = child,
+                isBasicInfo = isBasicInfo,
+                preferListStyle = preferListStyle,
+                forceNestedStyle = useUnifiedNestedStyle,
+                renderConfig = renderConfig,
+                ancestorTitles = ancestorTitles
+            )
+            if (index < section.children.lastIndex) {
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = if (child.isArrayItem) MainBlue.copy(alpha = 0.10f) else DividerLight,
+                    modifier = Modifier.padding(vertical = if (child.isArrayItem) 12.dp else 4.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdviceListItem(text: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .size(6.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(MainBlue.copy(alpha = 0.75f))
+        )
+        Text(
+            text = text,
+            fontSize = 15.sp,
+            color = TitleTextColor,
+            lineHeight = 22.sp,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun SectionPrimaryText(
+    text: String,
+    preferListStyle: Boolean
+) {
+    if (preferListStyle) {
+        AdviceListItem(text = text)
+        return
+    }
+
+    Text(
+        text = text,
+        fontSize = 15.sp,
+        color = TitleTextColor,
+        lineHeight = 24.sp
+    )
+}
+
+@Composable
+private fun InfoLine(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth()) {
         Text(text = label, fontSize = 13.sp, color = SubTextColor)
         Text(text = value, fontSize = 13.sp, color = TitleTextColor, fontWeight = FontWeight.Medium)
@@ -542,28 +973,146 @@ fun InfoLine(label: String, value: String) {
 }
 
 @Composable
-fun InfoEntry(label: String, value: String) {
-    Column {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+private fun InfoEntry(label: String, value: String) {
+    if (label.isBlank()) {
+        AdviceListItem(text = value)
+        return
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MainBlue.copy(alpha = 0.06f)
         ) {
-            Text(text = label, fontSize = 15.sp, color = SubTextColor, modifier = Modifier.weight(1f))
-            Text(text = value, fontSize = 15.sp, color = TitleTextColor)
+            Box(
+                modifier = Modifier
+                    .width(92.dp)
+                    .height(34.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 12.sp,
+                    color = MainBlue.copy(alpha = 0.85f),
+                    fontWeight = FontWeight.Medium
+                )
+            }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = DividerLight)
+        Text(
+            text = value,
+            fontSize = 15.sp,
+            color = TitleTextColor,
+            lineHeight = 22.sp,
+            modifier = Modifier
+                .weight(1f)
+        )
     }
 }
 
 @Composable
-fun InfoSectionHeader(title: String) {
-    Text(
-        text = title,
-        fontSize = 16.sp,
-        fontWeight = FontWeight.Bold,
-        color = TitleTextColor,
-        modifier = Modifier.padding(vertical = 8.dp)
+private fun InfoSectionHeader(title: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 4.dp, height = 18.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(MainBlue.copy(alpha = 0.85f))
+        )
+        Text(
+            text = title,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = TitleTextColor
+        )
+    }
+}
+
+private fun AiRenderConfig.shouldUseListStyle(path: List<String>): Boolean {
+    val normalizedPath = path.map { it.replace(" ", "") }
+    return normalizedPath.any { it in listStyleRootTitles }
+}
+
+private fun buildListText(label: String, value: String): String {
+    return if (label.isBlank()) value else "$label：$value"
+}
+
+private fun aiRenderConfigFor(reportType: String?): AiRenderConfig {
+    val normalizedType = reportType?.replace(" ", "")?.trim().orEmpty()
+    return when {
+        normalizedType.contains("处方") -> AiRenderConfig(
+            collapseSingleValueTitles = setOf("诊断概述"),
+            listStyleRootTitles = setOf("健康建议")
+        )
+        normalizedType.contains("体检") -> AiRenderConfig(
+            collapseSingleValueTitles = setOf("概述"),
+            listStyleRootTitles = setOf("健康建议")
+        )
+        else -> AiRenderConfig()
+    }
+}
+
+private fun normalizeAiSections(
+    sections: List<HierarchicalSection>,
+    renderConfig: AiRenderConfig
+): List<HierarchicalSection> {
+    return sections.map { section ->
+        section.normalizedForAi(renderConfig)
+    }
+}
+
+private fun HierarchicalSection.normalizedForAi(renderConfig: AiRenderConfig): HierarchicalSection {
+    val normalizedChildren = children.map { it.normalizedForAi(renderConfig) }
+    val collapsedContent = if (
+        content == null &&
+        title in renderConfig.collapseSingleValueTitles &&
+        normalizedChildren.size == 1 &&
+        normalizedChildren.first().content != null &&
+        normalizedChildren.first().children.isEmpty()
+    ) {
+        normalizedChildren.first().content
+    } else {
+        content
+    }
+    val finalChildren = if (collapsedContent != null && title in renderConfig.collapseSingleValueTitles) {
+        emptyList()
+    } else {
+        normalizedChildren
+    }
+    return copy(
+        content = collapsedContent,
+        children = finalChildren
     )
+}
+
+private fun ArchiveItem.basicInfoLoadingText(): String {
+    return when (processingStage) {
+        "ocr_processing" -> "OCR 识别进行中"
+        "structuring" -> "结构化进行中"
+        "post_processing" -> "基本信息整理中"
+        else -> "基本信息处理中"
+    }
+}
+
+private fun ArchiveItem.aiSummaryLoadingText(): String {
+    if (structuredReady && !aiSummaryReady) {
+        return "AI 解读进行中"
+    }
+
+    return when (processingStage) {
+        "ai_summary_generating" -> "AI 解读生成中"
+        "post_processing" -> "AI 解读进行中"
+        "portrait_generating" -> "AI 解读生成中"
+        else -> "AI 解读进行中"
+    }
 }
 

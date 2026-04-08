@@ -10,7 +10,6 @@ import cn.andrew.digitalhealth.core.util.FileUploadHelper
 import cn.andrew.digitalhealth.domain.request.ChatPhotoCommand
 import cn.andrew.digitalhealth.domain.request.ChatTextCommand
 import cn.andrew.digitalhealth.domain.request.ChatVoiceFileCommand
-import cn.andrew.digitalhealth.domain.usecase.chat.EnsureChatSessionUseCase
 import cn.andrew.digitalhealth.domain.usecase.chat.GetChatSessionMessagesUseCase
 import cn.andrew.digitalhealth.domain.usecase.chat.ObserveChatSessionsUseCase
 import cn.andrew.digitalhealth.domain.usecase.chat.SaveChatMessageUseCase
@@ -46,7 +45,6 @@ data class ChatMessage(
 class ChatViewModel @Inject constructor(
     private val observeChatSessionsUseCase: ObserveChatSessionsUseCase,
     private val getChatSessionMessagesUseCase: GetChatSessionMessagesUseCase,
-    private val ensureChatSessionUseCase: EnsureChatSessionUseCase,
     private val saveChatMessageUseCase: SaveChatMessageUseCase,
     private val sendChatTextUseCase: SendChatTextUseCase,
     private val sendChatVoiceFileUseCase: SendChatVoiceFileUseCase,
@@ -90,10 +88,9 @@ class ChatViewModel @Inject constructor(
             val cached = getChatSessionMessagesUseCase(sessionId).map { it.toPresentation() }
             messages.clear()
             if (cached.isEmpty()) {
-                val welcomeMessage = ChatMessage(text = welcomeText, isUser = false)
-                messages.add(welcomeMessage)
-                ensureChatSessionUseCase(sessionId, DEFAULT_SESSION_TITLE)
-                saveChatMessageUseCase(sessionId, welcomeMessage.toDomain())
+                // Keep the welcome copy in-memory only so untouched draft sessions
+                // do not appear in recent conversations.
+                messages.add(ChatMessage(text = welcomeText, isUser = false))
             } else {
                 messages.addAll(cached)
             }

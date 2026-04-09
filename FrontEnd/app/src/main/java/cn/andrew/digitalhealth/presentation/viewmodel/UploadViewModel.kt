@@ -174,6 +174,7 @@ class UploadViewModel @Inject constructor(
                     current.copy(
                         isLoading = false,
                         currentMemberId = memberId,
+                        archiveScrollToTopToken = if (force) current.archiveScrollToTopToken + 1 else current.archiveScrollToTopToken,
                         archiveList = archiveList,
                         selectedArchiveItem = current.selectedArchiveItem?.let { selected ->
                             archiveList.find { it.id == selected.id } ?: selected

@@ -6,6 +6,7 @@ data class UploadUiState(
     val errorMessage: String? = null,
     val isLoading: Boolean = false,
     val currentMemberId: Long? = null,
+    val archiveScrollToTopToken: Int = 0,
     val archiveList: List<ArchiveItem> = emptyList(),
     val selectedArchiveItem: ArchiveItem? = null,
     val aiResult: String? = null,

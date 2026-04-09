@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -79,12 +80,20 @@ fun HealthArchiveContent(
     val selectedMemberName = memberUiState.selectedMemberName
     val archiveList = uploadUiState.archiveList
     val isLoading = uploadUiState.isLoading
+    val archiveScrollToTopToken = uploadUiState.archiveScrollToTopToken
     val selectedMemberId = memberUiState.memberList.find { it.name == selectedMemberName }?.id
     val pullToRefreshState = rememberPullToRefreshState()
+    val listState = rememberLazyListState()
 
     LaunchedEffect(selectedMemberName) {
         selectedMemberId?.let { memberId ->
             uploadViewModel.fetchArchives(memberId = memberId)
+        }
+    }
+
+    LaunchedEffect(archiveScrollToTopToken) {
+        if (archiveScrollToTopToken > 0 && archiveList.isNotEmpty()) {
+            listState.animateScrollToItem(0)
         }
     }
 
@@ -103,6 +112,7 @@ fun HealthArchiveContent(
             archiveList.isEmpty() -> EmptyArchiveView()
             else -> ArchiveCardList(
                 list = archiveList,
+                listState = listState,
                 uploadViewModel = uploadViewModel,
                 onNavigateToDetail = onNavigateToDetail
             )
@@ -229,10 +239,12 @@ fun EmptyStateIllustration() {
 @Composable
 fun ArchiveCardList(
     list: List<ArchiveItem>,
+    listState: androidx.compose.foundation.lazy.LazyListState,
     uploadViewModel: UploadViewModel,
     onNavigateToDetail: (ArchiveItem) -> Unit
 ) {
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 2.dp, start = 4.dp, end = 16.dp)
     ) {
@@ -264,7 +276,12 @@ fun ArchiveRecordCard(
     val departmentText = remember(item.department) { item.department.orEmpty().ifBlank { "未分类" } }
     val diagnosisText = remember(item.diagnosis) { item.compactDiagnosis() }
     val previewModel = remember(item.filePath) {
-        item.filePath?.let { path ->
+        item.filePath
+            ?.split(",")
+            ?.firstOrNull()
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { path ->
             val data = if (path.startsWith("http")) path else "${BASE_URL}/storage/$path"
             ImageRequest.Builder(context)
                 .data(data)

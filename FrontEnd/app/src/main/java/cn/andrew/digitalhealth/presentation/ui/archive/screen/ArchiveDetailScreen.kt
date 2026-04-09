@@ -53,12 +53,16 @@ private val MainBlue = ThemeBlue
 private val UnselectedTabBg = SurfaceGray
 private val SubTextColor = TextMuted
 private val TitleTextColor = TextPrimary
-private const val MIN_SECTION_LOADING_MS = 2000L
+private const val MIN_SECTION_LOADING_MS = 1000L
 private const val PARSED_SECTION_CACHE_LIMIT = 24
+private val SectionLoadingMinHeight = 400.dp
 
 private data class AiRenderConfig(
     val collapseSingleValueTitles: Set<String> = emptySet(),
-    val listStyleRootTitles: Set<String> = emptySet()
+    val listStyleRootTitles: Set<String> = emptySet(),
+    val listStylePathSuffixes: Set<List<String>> = emptySet(),
+    val disableUnifiedNestedPathSuffixes: Set<List<String>> = emptySet(),
+    val compactInfoBlockPathSuffixes: Set<List<String>> = emptySet()
 )
 
 // --- 斜切形状定义 ---
@@ -187,8 +191,6 @@ fun AIReportDetailScreen(
                             }
                         }
                     }
-
-                    item { Spacer(modifier = Modifier.height(40.dp)) }
                 }
             } else {
                 Box(
@@ -222,6 +224,7 @@ fun AIReportDetailScreen(
                 onDismiss = { showGallery = false }
             )
         }
+
     }
 }
 
@@ -230,6 +233,12 @@ fun ReportHeaderCard(item: ArchiveItem, onImageClick: () -> Unit) {
     val context = LocalContext.current
     val firstImagePath = item.filePath?.split(",")?.firstOrNull()?.trim() ?: ""
     val imageUrl = if (firstImagePath.startsWith("http")) firstImagePath else "${BASE_URL}/storage/$firstImagePath"
+    val reportTypeText = remember(item.reportType) { item.reportType.orEmpty().ifBlank { "报告" } }
+    val titleText = remember(item.hospitalName, item.reportType) {
+        item.hospitalName?.trim()?.takeIf { it.isNotEmpty() } ?: "未知医院${reportTypeText}"
+    }
+    val departmentText = remember(item.department) { item.department.orEmpty().ifBlank { "未分类" } }
+    val diagnosisText = remember(item.diagnosis) { item.compactDiagnosisForHeader() }
     val previewModel = remember(imageUrl) {
         ImageRequest.Builder(context)
             .data(imageUrl)
@@ -245,14 +254,33 @@ fun ReportHeaderCard(item: ArchiveItem, onImageClick: () -> Unit) {
         shadowElevation = 2.dp
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(
-                    text = item.hospitalName ?: "未知医疗机构",
+                    text = titleText,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = TitleTextColor
+                    color = TitleTextColor,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
-                Text(text = item.reportType ?: "诊断报告", fontSize = 14.sp, color = MainBlue)
+
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MainBlue.copy(alpha = 0.08f)
+                ) {
+                    Text(
+                        text = reportTypeText,
+                        fontSize = 11.sp,
+                        color = MainBlue,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -271,8 +299,8 @@ fun ReportHeaderCard(item: ArchiveItem, onImageClick: () -> Unit) {
                 Spacer(modifier = Modifier.width(16.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    InfoLine("科室：", item.department ?: "未分类")
-                    InfoLine("初步诊断：", item.diagnosis ?: "待分析")
+                    InfoLine("就诊科室：", departmentText)
+                    InfoLine("初步诊断：", diagnosisText)
                     InfoLine("上传时间：", item.uploadTime?.take(10) ?: "未知")
                 }
             }
@@ -293,7 +321,7 @@ fun FullScreenImageGallery(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(Color(0xFF06080D))
             .zIndex(100f)
     ) {
         HorizontalPager(
@@ -308,13 +336,21 @@ fun FullScreenImageGallery(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(16.dp),
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.40f),
+                            Color.Transparent
+                        )
+                    )
+                )
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(
                 onClick = onDismiss,
-                modifier = Modifier.background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(24.dp))
+                modifier = Modifier.background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
             ) {
                 Icon(Icons.Default.Close, contentDescription = "关闭", tint = Color.White)
             }
@@ -323,12 +359,13 @@ fun FullScreenImageGallery(
                 Text(
                     text = "${pagerState.currentPage + 1} / ${imageUrls.size}",
                     color = Color.White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
                 Spacer(modifier = Modifier.width(48.dp))
             }
         }
+
     }
 }
 
@@ -339,7 +376,11 @@ fun ZoomableImage(url: String) {
 
     val state = rememberTransformableState { zoomChange, offsetChange, _ ->
         scale = (scale * zoomChange).coerceIn(1f, 5f)
-        offset += offsetChange
+        if (scale > 1f) {
+            offset += offsetChange
+        } else {
+            offset = Offset.Zero
+        }
     }
 
     Box(
@@ -357,7 +398,10 @@ fun ZoomableImage(url: String) {
                     }
                 )
             }
-            .transformable(state = state)
+            .transformable(
+                state = state,
+                enabled = scale > 1f
+            )
     ) {
         AsyncImage(
             model = url,
@@ -454,8 +498,7 @@ fun BasicInfoContent(
     Column(modifier = Modifier.padding(16.dp)) {
         if (isLoading) {
             ReportSectionLoading(
-                title = "基本信息功能进行中",
-                description = loadingText
+                title = "报告内容提取中..."
             )
         } else if (structuredData.isNullOrEmpty()) {
             Text(text = "暂无结构化数据", fontSize = 14.sp, color = Color.Gray, modifier = Modifier.padding(vertical = 20.dp))
@@ -488,8 +531,7 @@ fun AIInterpretationContent(
     Column(modifier = Modifier.padding(16.dp)) {
         if (isLoading) {
             ReportSectionLoading(
-                title = "AI 解读功能进行中",
-                description = loadingText
+                title = "AI 解读进行中..."
             )
         } else if (aiSummary.isNullOrEmpty()) {
             Text(text = "暂无 AI 解读", fontSize = 14.sp, color = Color.Gray, modifier = Modifier.padding(vertical = 20.dp))
@@ -550,6 +592,7 @@ private fun InlineSectionLoading(text: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = SectionLoadingMinHeight)
             .padding(vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -571,13 +614,12 @@ private fun InlineSectionLoading(text: String) {
 
 @Composable
 private fun ReportSectionLoading(
-    title: String,
-    description: String
+    title: String
 ) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(150.dp),
+            .heightIn(min = SectionLoadingMinHeight),
         shape = RoundedCornerShape(14.dp),
         color = MainBlue.copy(alpha = 0.05f),
         border = BorderStroke(1.dp, MainBlue.copy(alpha = 0.10f))
@@ -585,7 +627,8 @@ private fun ReportSectionLoading(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 20.dp)
+                .offset(y = (-8).dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -594,17 +637,11 @@ private fun ReportSectionLoading(
                 strokeWidth = 2.5.dp,
                 modifier = Modifier.size(24.dp)
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(20.dp))
             Text(
                 text = title,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = TitleTextColor
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = description,
-                fontSize = 13.sp,
                 color = SubTextColor
             )
         }
@@ -776,6 +813,11 @@ private fun HierarchicalSection(
                 }
             }
         }
+        !isBasicInfo &&
+            renderConfig.shouldUseCompactInfoBlock(currentPath) &&
+            section.children.isNotEmpty() -> {
+            CompactInfoBlock(section = section)
+        }
         section.content != null && !forceNestedStyle -> {
             if (useListStyle) {
                 AdviceListItem(
@@ -792,6 +834,21 @@ private fun HierarchicalSection(
                 preferListStyle = useListStyle,
                 renderConfig = renderConfig,
                 ancestorTitles = currentPath
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactInfoBlock(section: HierarchicalSection) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(0.dp)
+    ) {
+        section.children.forEachIndexed { index, child ->
+            InfoEntry(
+                label = child.title,
+                value = child.content.orEmpty()
             )
         }
     }
@@ -897,7 +954,13 @@ private fun SectionChildren(
     renderConfig: AiRenderConfig,
     ancestorTitles: List<String>
 ) {
-    val useUnifiedNestedStyle = !isBasicInfo && section.children.any { it.children.isNotEmpty() }
+    val currentPath = if (section.title.isBlank()) ancestorTitles else ancestorTitles + section.title
+    val unifiedNestedDisabled = renderConfig.disableUnifiedNestedPathSuffixes.any { suffix ->
+        currentPath.map { it.replace(" ", "") }.takeLast(suffix.size) == suffix
+    }
+    val useUnifiedNestedStyle = !isBasicInfo &&
+        !unifiedNestedDisabled &&
+        section.children.any { it.children.isNotEmpty() }
 
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         section.children.forEachIndexed { index, child ->
@@ -972,6 +1035,27 @@ private fun InfoLine(label: String, value: String) {
     }
 }
 
+private fun ArchiveItem.compactDiagnosisForHeader(): String {
+    val raw = diagnosis.orEmpty()
+        .replace("\n", " ")
+        .replace("\r", " ")
+        .replace("初步诊断", "")
+        .replace("诊断", "")
+        .replace("：", " ")
+        .replace(":", " ")
+        .trim()
+
+    if (raw.isBlank()) return "待分析"
+
+    return raw
+        .split("，", ",", "；", ";", "。", "、", "/", "|")
+        .map { it.trim() }
+        .firstOrNull { it.isNotBlank() }
+        .orEmpty()
+        .take(12)
+        .ifBlank { "待分析" }
+}
+
 @Composable
 private fun InfoEntry(label: String, value: String) {
     if (label.isBlank()) {
@@ -1039,7 +1123,15 @@ private fun InfoSectionHeader(title: String) {
 
 private fun AiRenderConfig.shouldUseListStyle(path: List<String>): Boolean {
     val normalizedPath = path.map { it.replace(" ", "") }
-    return normalizedPath.any { it in listStyleRootTitles }
+    return normalizedPath.firstOrNull() in listStyleRootTitles ||
+        listStylePathSuffixes.any { suffix -> normalizedPath.takeLast(suffix.size) == suffix }
+}
+
+private fun AiRenderConfig.shouldUseCompactInfoBlock(path: List<String>): Boolean {
+    val normalizedPath = path.map { it.replace(" ", "") }
+    return compactInfoBlockPathSuffixes.any { suffix ->
+        normalizedPath.takeLast(suffix.size) == suffix
+    }
 }
 
 private fun buildListText(label: String, value: String): String {
@@ -1055,7 +1147,46 @@ private fun aiRenderConfigFor(reportType: String?): AiRenderConfig {
         )
         normalizedType.contains("体检") -> AiRenderConfig(
             collapseSingleValueTitles = setOf("概述"),
-            listStyleRootTitles = setOf("健康建议")
+            listStyleRootTitles = setOf("健康建议"),
+            listStylePathSuffixes = setOf(
+                listOf("病情推断", "分析概述"),
+                listOf("病情推断", "疾病概述")
+            ),
+            disableUnifiedNestedPathSuffixes = setOf(
+                listOf("病情推断")
+            )
+        )
+        normalizedType.contains("儿童保健") -> AiRenderConfig(
+            collapseSingleValueTitles = setOf("概述"),
+            listStyleRootTitles = setOf("健康建议", "异常项目解读")
+        )
+        normalizedType.contains("门诊") -> AiRenderConfig(
+            collapseSingleValueTitles = emptySet(),
+            listStyleRootTitles = setOf("概述", "健康建议", "治疗方案")
+        )
+        normalizedType.contains("出院") -> AiRenderConfig(
+            collapseSingleValueTitles = setOf("健康评估"),
+            listStyleRootTitles = setOf("概述", "健康建议")
+        )
+        normalizedType.contains("检查") -> AiRenderConfig(
+            collapseSingleValueTitles = setOf("概述"),
+            listStyleRootTitles = setOf("健康建议"),
+            listStylePathSuffixes = setOf(listOf("专业名词解释", "解释内容"))
+        )
+        normalizedType.contains("检验") -> AiRenderConfig(
+            collapseSingleValueTitles = setOf("概述"),
+            listStyleRootTitles = setOf("医疗建议"),
+            listStylePathSuffixes = setOf(
+                listOf("病情联合诊断", "分析概述"),
+                listOf("病情联合诊断", "疾病概述")
+            ),
+            disableUnifiedNestedPathSuffixes = setOf(
+                listOf("异常指标解读"),
+                listOf("病情联合诊断")
+            ),
+            compactInfoBlockPathSuffixes = setOf(
+                listOf("异常指标解读", "异常展示")
+            )
         )
         else -> AiRenderConfig()
     }
@@ -1115,4 +1246,3 @@ private fun ArchiveItem.aiSummaryLoadingText(): String {
         else -> "AI 解读进行中"
     }
 }
-

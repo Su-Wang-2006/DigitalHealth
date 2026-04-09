@@ -3,7 +3,10 @@ package shukangbao.ai.database;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import shukangbao.ai.airep.Prompt;
 import shukangbao.ai.common.Desensitizer;
+import shukangbao.ai.common.JsonTemplateOrderer;
+import shukangbao.ai.ocr.ConfigManager;
 
 /**
  * 报告服务，负责保存结构化结果和维护处理状态。
@@ -39,7 +42,11 @@ public class ReportService {
                 .orElseThrow(() -> new IllegalArgumentException("Report not found: " + reportId));
 
         report.setOcrMarkdown(ocrMarkdown);
-        String maskedData = Desensitizer.autoMask(structuredData);
+        String orderedStructuredData = JsonTemplateOrderer.reorder(
+                structuredData,
+                ConfigManager.TEMPLATES.get(report.getReportType())
+        );
+        String maskedData = Desensitizer.autoMask(orderedStructuredData);
         report.setStructuredData(maskedData);
 
         ReportExtractor.ReportSummary summary = ReportExtractor.extract(maskedData, report.getReportType());
@@ -58,7 +65,11 @@ public class ReportService {
         Report report = reportRepository.findById(reportId)
                 .orElseThrow(() -> new IllegalArgumentException("Report not found: " + reportId));
 
-        report.setStructuredData(Desensitizer.autoMask(structuredData));
+        String orderedStructuredData = JsonTemplateOrderer.reorder(
+                structuredData,
+                ConfigManager.TEMPLATES.get(report.getReportType())
+        );
+        report.setStructuredData(Desensitizer.autoMask(orderedStructuredData));
         return reportRepository.save(report);
     }
 
@@ -89,7 +100,11 @@ public class ReportService {
         Report report = reportRepository.findById(reportId)
                 .orElseThrow(() -> new IllegalArgumentException("Report not found: " + reportId));
 
-        report.setReportSummary(reportSummary);
+        String orderedSummary = JsonTemplateOrderer.reorder(
+                reportSummary,
+                Prompt.structureHashMap.get(report.getReportType())
+        );
+        report.setReportSummary(orderedSummary);
         return reportRepository.save(report);
     }
 }

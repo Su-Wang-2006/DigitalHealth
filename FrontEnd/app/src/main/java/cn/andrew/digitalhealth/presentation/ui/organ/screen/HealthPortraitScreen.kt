@@ -309,26 +309,11 @@ fun HealthCard(
 }
 
 private fun buildHealthCardTitle(finding: OrganFinding, isHealthySection: Boolean): String {
-    val summary = finding.summaryText.normalizeSummary()
     return if (isHealthySection) {
-        val organLabel = "${finding.organName}功能良好"
-        if (summary.isBlank()) organLabel else "$organLabel（$summary）"
+        "${finding.organName}功能良好"
     } else {
-        extractAbnormalTitle(finding, summary)
+        "${finding.organName}状态异常"
     }
-}
-
-private fun extractAbnormalTitle(finding: OrganFinding, normalizedSummary: String): String {
-    val candidate = sequenceOf(
-        normalizedSummary.substringBefore("。"),
-        normalizedSummary.substringBefore("；"),
-        normalizedSummary.substringBefore("，"),
-        normalizedSummary.substringBefore(","),
-        finding.overallAssessment.normalizeSummary()
-    ).map { it.trim(' ', '（', '）', '(', ')') }
-        .firstOrNull { it.isNotBlank() }
-
-    return candidate ?: finding.organName
 }
 
 private fun String.normalizeSummary(): String {

@@ -1,6 +1,7 @@
 ﻿package cn.andrew.digitalhealth.presentation.ui.organ.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +49,7 @@ import cn.andrew.digitalhealth.domain.entity.OrganFinding
 import cn.andrew.digitalhealth.presentation.ui.theme.IconBlue
 import cn.andrew.digitalhealth.presentation.ui.theme.SuccessGreen
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceGraySoft as BgGray
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceMint
 import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimary
 import cn.andrew.digitalhealth.presentation.ui.theme.TextSecondaryDark as TextSub
 import cn.andrew.digitalhealth.presentation.ui.theme.WarningOrange
@@ -55,6 +58,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private val ColorBlueIcon = IconBlue
 private val TextMain = TextPrimary
+private val CardBorderColor = Color(0x1425394A)
+private val HealthySoft = SuccessGreen.copy(alpha = 0.10f)
+private val WarningSoft = WarningOrange.copy(alpha = 0.12f)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,7 +81,11 @@ fun OrganDetailScreen(
         topBar = {
             CenterAlignedTopAppBar(
                 title = {
-                    Text("健康状态参考", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (finding?.abnormal == true) "异常状态参考" else "健康状态参考",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -94,7 +104,10 @@ fun OrganDetailScreen(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(cn.andrew.digitalhealth.presentation.ui.theme.SurfaceMint, BgGray),
+                        colors = listOf(
+                            if (finding?.abnormal == true) WarningOrange.copy(alpha = 0.16f) else SurfaceMint,
+                            BgGray
+                        ),
                         startY = 0f,
                         endY = 1000f
                     )
@@ -110,20 +123,31 @@ fun OrganDetailScreen(
                 item(key = "header") {
                     TopHeaderCard(
                         organName = organName,
-                        updateDate = finding?.date?.takeIf { it.isNotBlank() } ?: "未知"
+                        updateDate = finding?.date?.extractDateOnly() ?: "未知",
+                        isAbnormal = finding?.abnormal == true
                     )
                 }
 
                 item(key = "assessment") {
-                    DetailSectionCard(title = "评价", icon = Icons.Default.ChatBubbleOutline) {
-                        Text(
-                            text = finding?.overallAssessment ?: "数据加载中...",
-                            color = if (finding?.abnormal == true) WarningOrange else SuccessGreen,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
-                    }
+                    DetailSectionCard(
+                        title = "评价",
+                        icon = Icons.Default.ChatBubbleOutline,
+                        headerOnly = true,
+                        trailing = {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (finding?.abnormal == true) WarningSoft else HealthySoft
+                            ) {
+                                Text(
+                                    text = finding?.overallAssessment ?: "数据加载中...",
+                                    color = if (finding?.abnormal == true) WarningOrange else SuccessGreen,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    ) {}
                 }
 
                 item(key = "summary") {
@@ -133,7 +157,7 @@ fun OrganDetailScreen(
                             color = TextSub,
                             fontSize = 14.sp,
                             lineHeight = 22.sp,
-                            modifier = Modifier.padding(top = 8.dp)
+                            modifier = Modifier.padding(top = 2.dp)
                         )
                     }
                 }
@@ -144,7 +168,8 @@ fun OrganDetailScreen(
                             text = finding?.medicalHistory ?: "暂无历史记录",
                             color = TextSub,
                             fontSize = 14.sp,
-                            modifier = Modifier.padding(top = 8.dp)
+                            lineHeight = 21.sp,
+                            modifier = Modifier.padding(top = 2.dp)
                         )
                     }
                 }
@@ -160,23 +185,31 @@ fun OrganDetailScreen(
                             )
                         } else {
                             finding.relatedReports.forEach { report ->
-                                Row(
-                                    modifier = Modifier.padding(top = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 8.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = BgGray
                                 ) {
-                                    Icon(
-                                        Icons.Default.Description,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                        tint = ColorBlueIcon
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = report,
-                                        color = ColorBlueIcon,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Description,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                            tint = ColorBlueIcon
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = report,
+                                            color = ColorBlueIcon,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -189,8 +222,8 @@ fun OrganDetailScreen(
                             text = finding?.recommendations ?: "请咨询医生获取专业建议。",
                             color = TextSub,
                             fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                            modifier = Modifier.padding(top = 8.dp)
+                            lineHeight = 22.sp,
+                            modifier = Modifier.padding(top = 2.dp)
                         )
                     }
                 }
@@ -204,63 +237,122 @@ fun OrganDetailScreen(
 }
 
 @Composable
-fun TopHeaderCard(organName: String, updateDate: String) {
+fun TopHeaderCard(organName: String, updateDate: String, isAbnormal: Boolean) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 8.dp),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(22.dp),
         color = Color.White,
         shadowElevation = 1.dp
     ) {
-        Column(modifier = Modifier.padding(24.dp)) {
-            Text(
-                text = organName,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = TextMain,
-                letterSpacing = 1.sp
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.AccessTime, contentDescription = null, modifier = Modifier.size(14.dp), tint = TextSub)
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(text = "更新于：$updateDate", fontSize = 13.sp, color = TextSub)
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            Surface(color = BgGray, shape = RoundedCornerShape(4.dp)) {
-                Text(
-                    text = "注：具体体征医学解释，请以专业医疗机构线下诊断为准。",
-                    fontSize = 11.sp,
-                    color = Color.Gray,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    lineHeight = 16.sp
-                )
+        Column(
+            modifier = Modifier
+                .border(1.dp, CardBorderColor, RoundedCornerShape(22.dp))
+                .padding(22.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${organName}状态分析",
+                        fontSize = 25.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = TextMain,
+                        letterSpacing = 0.3.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (isAbnormal) WarningSoft else HealthySoft
+                    ) {
+                        Text(
+                            text = if (isAbnormal) "状态异常" else "功能良好",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isAbnormal) WarningOrange else SuccessGreen,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Default.AccessTime,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = TextSub
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "更新于：$updateDate",
+                        fontSize = 13.sp,
+                        color = TextSub
+                    )
+                }
             }
         }
     }
+}
+
+private fun String.extractDateOnly(): String {
+    val match = Regex("\\d{4}-\\d{2}-\\d{2}").find(this)
+    return match?.value ?: "未知"
 }
 
 @Composable
 fun DetailSectionCard(
     title: String,
     icon: ImageVector,
+    headerOnly: Boolean = false,
+    trailing: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         color = Color.White,
         shadowElevation = 0.5.dp
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(
+            modifier = Modifier
+                .border(1.dp, CardBorderColor, RoundedCornerShape(18.dp))
+                .padding(16.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(imageVector = icon, contentDescription = null, tint = ColorBlueIcon, modifier = Modifier.size(20.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = ColorBlueIcon.copy(alpha = 0.10f)
+                ) {
+                    Box(
+                        modifier = Modifier.size(32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(imageVector = icon, contentDescription = null, tint = ColorBlueIcon, modifier = Modifier.size(18.dp))
+                    }
+                }
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(text = title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextMain)
+                Spacer(modifier = Modifier.weight(1f))
+                Box(modifier = Modifier.padding(end = 6.dp)) {
+                    trailing?.invoke()
+                }
             }
-            content()
+            if (headerOnly) {
+                Spacer(modifier = Modifier.height(0.dp))
+            } else if (trailing != null) {
+                Spacer(modifier = Modifier.height(10.dp))
+            } else {
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+            if (!headerOnly) {
+                content()
+            }
         }
     }
 }
-

@@ -12,6 +12,8 @@ import cn.andrew.digitalhealth.domain.request.ChatTextCommand
 import cn.andrew.digitalhealth.domain.request.ChatVoiceFileCommand
 import cn.andrew.digitalhealth.domain.usecase.chat.GetChatSessionMessagesUseCase
 import cn.andrew.digitalhealth.domain.usecase.chat.ObserveChatSessionsUseCase
+import cn.andrew.digitalhealth.domain.usecase.chat.RefreshChatSessionMessagesUseCase
+import cn.andrew.digitalhealth.domain.usecase.chat.RefreshChatSessionsUseCase
 import cn.andrew.digitalhealth.domain.usecase.chat.SaveChatMessageUseCase
 import cn.andrew.digitalhealth.domain.usecase.chat.SendChatPhotoUseCase
 import cn.andrew.digitalhealth.domain.usecase.chat.SendChatTextUseCase
@@ -38,13 +40,16 @@ data class ChatMessage(
     val voiceDuration: Int = 0,
     val voiceFilePath: String? = null,
     val isPlaying: Boolean = false,
-    val playProgress: Float = 0f
+    val playProgress: Float = 0f,
+    val createdAt: Long = System.currentTimeMillis()
 )
 
 @HiltViewModel
 class ChatViewModel @Inject constructor(
     private val observeChatSessionsUseCase: ObserveChatSessionsUseCase,
     private val getChatSessionMessagesUseCase: GetChatSessionMessagesUseCase,
+    private val refreshChatSessionsUseCase: RefreshChatSessionsUseCase,
+    private val refreshChatSessionMessagesUseCase: RefreshChatSessionMessagesUseCase,
     private val saveChatMessageUseCase: SaveChatMessageUseCase,
     private val sendChatTextUseCase: SendChatTextUseCase,
     private val sendChatVoiceFileUseCase: SendChatVoiceFileUseCase,
@@ -75,6 +80,9 @@ class ChatViewModel @Inject constructor(
     init {
         observeSessions()
         viewModelScope.launch {
+            runCatching { refreshChatSessionsUseCase() }
+        }
+        viewModelScope.launch {
             switchSession(currentSessionId, DEFAULT_WELCOME_TEXT)
         }
     }
@@ -94,6 +102,15 @@ class ChatViewModel @Inject constructor(
             } else {
                 messages.addAll(cached)
             }
+
+            runCatching { refreshChatSessionMessagesUseCase(sessionId) }
+                .getOrNull()
+                ?.map { it.toPresentation() }
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { remoteMessages ->
+                    messages.clear()
+                    messages.addAll(remoteMessages)
+                }
         }
     }
 
@@ -321,7 +338,8 @@ private fun cn.andrew.digitalhealth.domain.entity.ChatMessage.toPresentation(): 
     voiceDuration = voiceDuration,
     voiceFilePath = voiceFilePath,
     isPlaying = isPlaying,
-    playProgress = playProgress
+    playProgress = playProgress,
+    createdAt = createdAt
 )
 
 private fun ChatMessage.toDomain(): cn.andrew.digitalhealth.domain.entity.ChatMessage =
@@ -335,5 +353,6 @@ private fun ChatMessage.toDomain(): cn.andrew.digitalhealth.domain.entity.ChatMe
         voiceDuration = voiceDuration,
         voiceFilePath = voiceFilePath,
         isPlaying = isPlaying,
-        playProgress = playProgress
+        playProgress = playProgress,
+        createdAt = createdAt
     )

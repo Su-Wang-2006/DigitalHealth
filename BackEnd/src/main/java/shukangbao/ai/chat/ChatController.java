@@ -1,11 +1,19 @@
 package shukangbao.ai.chat;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import shukangbao.ai.auth.ApiResponse;
+import shukangbao.ai.auth.AuthConstants;
 
 import javax.imageio.ImageIO;
 import java.io.ByteArrayInputStream;
@@ -36,7 +44,7 @@ public class ChatController {
     private String storagePath;
 
     @PostMapping("/text")
-    public ResponseEntity<?> textChat(@RequestBody Map<String, String> body) {
+    public ResponseEntity<?> textChat(@RequestBody Map<String, String> body, HttpServletRequest request) {
         try {
             String sessionId = body.get("sessionId");
             String message = body.get("message");
@@ -44,7 +52,7 @@ public class ChatController {
             if (isEmpty(sessionId)) return badRequest("sessionId is required");
             if (isEmpty(message)) return badRequest("message is required");
 
-            String reply = chatService.textChat(sessionId, message);
+            String reply = chatService.textChat(requireCurrentUserId(request), sessionId, message);
             return ok(Map.of("sessionId", sessionId, "reply", reply));
         } catch (Exception e) {
             return error("textChat", "text chat failed", e);
@@ -55,7 +63,8 @@ public class ChatController {
     public ResponseEntity<?> photoChat(
             @RequestParam("sessionId") String sessionId,
             @RequestParam(value = "reportType", defaultValue = "report") String reportType,
-            @RequestParam("file") MultipartFile file) {
+            @RequestParam("file") MultipartFile file,
+            HttpServletRequest request) {
 
         try {
             if (isEmpty(sessionId)) return badRequest("sessionId is required");
@@ -66,13 +75,21 @@ public class ChatController {
             Path dir = ensureDir(IMAGE_DIR);
             String fileName = buildFileName(file.getOriginalFilename());
             Path path = saveFile(file, dir, fileName);
+            String imageUrl = "/chat-files/" + IMAGE_DIR + "/" + fileName;
 
-            String reply = chatService.photoChat(sessionId, path.toString(), reportType);
+            String reply = chatService.photoChat(
+                    requireCurrentUserId(request),
+                    sessionId,
+                    path.toString(),
+                    reportType,
+                    imageUrl
+            );
 
             return ok(Map.of(
                     "sessionId", sessionId,
                     "reply", reply,
-                    "reportType", reportType
+                    "reportType", reportType,
+                    "imageUrl", imageUrl
             ));
         } catch (Exception e) {
             return error("photoChat", "photo chat failed", e);
@@ -80,7 +97,7 @@ public class ChatController {
     }
 
     @PostMapping("/voice")
-    public ResponseEntity<?> voiceChat(@RequestBody Map<String, String> body) {
+    public ResponseEntity<?> voiceChat(@RequestBody Map<String, String> body, HttpServletRequest request) {
         try {
             String sessionId = body.get("sessionId");
             String transcript = body.get("transcript");
@@ -88,7 +105,7 @@ public class ChatController {
             if (isEmpty(sessionId)) return badRequest("sessionId is required");
             if (isEmpty(transcript)) return badRequest("transcript is required");
 
-            String reply = chatService.voiceChat(sessionId, transcript);
+            String reply = chatService.voiceChat(requireCurrentUserId(request), sessionId, transcript);
             return ok(Map.of("sessionId", sessionId, "reply", reply));
         } catch (Exception e) {
             return error("voiceChat", "voice chat failed", e);
@@ -98,7 +115,8 @@ public class ChatController {
     @PostMapping("/voice/file")
     public ResponseEntity<?> voiceFileChat(
             @RequestParam("sessionId") String sessionId,
-            @RequestParam("file") MultipartFile audioFile) {
+            @RequestParam("file") MultipartFile audioFile,
+            HttpServletRequest request) {
 
         try {
             if (isEmpty(sessionId)) return badRequest("sessionId is required");
@@ -115,7 +133,7 @@ public class ChatController {
                 return okError("speech recognition failed");
             }
 
-            String reply = chatService.textChat(sessionId, transcript);
+            String reply = chatService.textChat(requireCurrentUserId(request), sessionId, transcript);
 
             return ok(Map.of(
                     "sessionId", sessionId,
@@ -125,6 +143,25 @@ public class ChatController {
             ));
         } catch (Exception e) {
             return error("voiceFileChat", "voice file processing failed", e);
+        }
+    }
+
+    @GetMapping("/sessions")
+    public ResponseEntity<?> getSessions(HttpServletRequest request) {
+        try {
+            return ok(Map.of("sessions", chatService.getSessions(requireCurrentUserId(request))));
+        } catch (Exception e) {
+            return error("getSessions", "load chat sessions failed", e);
+        }
+    }
+
+    @GetMapping("/sessions/{sessionId}/messages")
+    public ResponseEntity<?> getMessages(@PathVariable("sessionId") String sessionId, HttpServletRequest request) {
+        try {
+            if (isEmpty(sessionId)) return badRequest("sessionId is required");
+            return ok(Map.of("messages", chatService.getMessages(requireCurrentUserId(request), sessionId)));
+        } catch (Exception e) {
+            return error("getMessages", "load chat messages failed", e);
         }
     }
 
@@ -155,6 +192,17 @@ public class ChatController {
 
     private boolean isEmpty(String value) {
         return value == null || value.trim().isEmpty();
+    }
+
+    private long requireCurrentUserId(HttpServletRequest request) {
+        Object value = request.getAttribute(AuthConstants.CURRENT_USER_ID_ATTR);
+        if (value instanceof Long longValue) {
+            return longValue;
+        }
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        throw new IllegalStateException("current user id is missing");
     }
 
     private ResponseEntity<?> ok(Map<String, Object> data) {

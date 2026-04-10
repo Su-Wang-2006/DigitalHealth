@@ -12,4 +12,6 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
     List<Report> findByMemberIdAndMemberAccountId(Long memberId, Long accountId);
 
     Optional<Report> findByIdAndMemberAccountId(Long id, Long accountId);
+
+    Optional<Report> findTopByMemberIdAndMemberAccountIdOrderByCreatedAtDesc(Long memberId, Long accountId);
 }

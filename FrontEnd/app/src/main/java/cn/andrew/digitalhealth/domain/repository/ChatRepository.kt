@@ -17,6 +17,8 @@ interface ChatRepository {
     suspend fun ensureSession(sessionId: String, title: String, createdAt: Long = System.currentTimeMillis())
     suspend fun saveMessage(sessionId: String, message: ChatMessage)
     suspend fun replaceSessionMessages(sessionId: String, messages: List<ChatMessage>)
+    suspend fun refreshSessionsFromRemote(): List<ChatSession>
+    suspend fun refreshSessionMessagesFromRemote(sessionId: String): List<ChatMessage>
     suspend fun sendTextMessage(command: ChatTextCommand): ChatReplyResult
     suspend fun sendVoiceFile(command: ChatVoiceFileCommand): ChatVoiceResult
     suspend fun sendPhoto(command: ChatPhotoCommand): ChatReplyResult

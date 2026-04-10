@@ -20,3 +20,19 @@ data class MetricValueDto(
     val value: String?,
     val time: String?
 )
+
+data class ManualMetricRequest(
+    val memberId: Long,
+    val metricName: String,
+    val metricValue: String? = null,
+    val metricUnit: String? = null,
+    val systolicValue: String? = null,
+    val diastolicValue: String? = null
+)
+
+data class ManualMetricResponse(
+    val code: Int,
+    val msg: String?,
+    val message: String?,
+    val data: Any?
+)

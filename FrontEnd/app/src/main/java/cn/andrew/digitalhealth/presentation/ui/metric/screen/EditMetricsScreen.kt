@@ -2,6 +2,7 @@
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -62,9 +63,12 @@ fun EditMetricsScreen(
             Surface(
                 color = AccentBlue,
                 shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.clickable {
-                    viewModel.saveEditedMetrics() // 点击保存
-                    navController.popBackStack()  // 返回上一页
+                modifier = Modifier.clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) {
+                    viewModel.saveEditedMetrics()
+                    navController.popBackStack()
                 }
             ) {
                 Text(
@@ -86,10 +90,6 @@ fun EditMetricsScreen(
                             .clickable { viewModel.selectCategory(index) },
                         contentAlignment = Alignment.Center
                     ) {
-                        if (isSelected) {
-                            Box(modifier = Modifier.align(Alignment.CenterStart).width(4.dp).height(24.dp)
-                                .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)).background(AccentBlue))
-                        }
                         Text(
                             text = category.name,
                             fontSize = 15.sp,
@@ -100,7 +100,12 @@ fun EditMetricsScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .fillMaxHeight()
+                    .background(BorderLight.copy(alpha = 0.6f))
+            )
 
             // 右侧指标列表
             Box(modifier = Modifier.weight(1f).fillMaxHeight().background(Color.White)) {

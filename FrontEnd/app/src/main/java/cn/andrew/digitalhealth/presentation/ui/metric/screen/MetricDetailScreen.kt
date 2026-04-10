@@ -3,7 +3,9 @@
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,6 +15,8 @@ import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,8 +26,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
@@ -32,12 +36,14 @@ import cn.andrew.digitalhealth.presentation.ui.theme.AccentBlue
 import cn.andrew.digitalhealth.presentation.ui.theme.BrandBlueSoft
 import cn.andrew.digitalhealth.presentation.ui.theme.DividerLight
 import cn.andrew.digitalhealth.presentation.ui.theme.ErrorRed
+import cn.andrew.digitalhealth.presentation.ui.theme.LightBlueSurface
 import cn.andrew.digitalhealth.presentation.ui.theme.MetricDetailGradient
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceCard
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceCardSoft
 import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimary
 import cn.andrew.digitalhealth.presentation.ui.theme.TextSoft
 import cn.andrew.digitalhealth.presentation.viewmodel.MetricViewModel
-import android.graphics.Paint
+import android.widget.Toast
 
 // === 动态 UI 所需的数据结构 ===
 data class ChartLineData(val name: String, val color: Color, val values: List<Float>)
@@ -64,6 +70,28 @@ fun MetricDetailScreen(
 
     // 1. 获取后端全量数据
     val rawBackendData by viewModel.rawMetricsList.collectAsState()
+    val isSubmittingManualMetric by viewModel.isSubmittingManualMetric.collectAsState()
+    val manualMetricMessage by viewModel.manualMetricMessage.collectAsState()
+    val context = LocalContext.current
+    var showManualInputDialog by remember { mutableStateOf(false) }
+    var manualValue by remember { mutableStateOf("") }
+    var manualUnit by remember { mutableStateOf("") }
+    var systolicValue by remember { mutableStateOf("") }
+    var diastolicValue by remember { mutableStateOf("") }
+    val isBloodPressure = metricTitle == "血压"
+
+    LaunchedEffect(manualMetricMessage) {
+        val message = manualMetricMessage ?: return@LaunchedEffect
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        if (message == "录入成功") {
+            showManualInputDialog = false
+            manualValue = ""
+            manualUnit = ""
+            systolicValue = ""
+            diastolicValue = ""
+        }
+        viewModel.consumeManualMetricMessage()
+    }
 
     // 把后端数据转换为动态 UI 模型
     val parsedData = parseDataToDynamicUI(metricTitle, rawBackendData, primaryBlue, secondaryPurple)
@@ -71,29 +99,62 @@ fun MetricDetailScreen(
     val statusItems = parsedData.statusItems
     val records = parsedData.records
     val xLabels = parsedData.labels
+    val hasMetricData = chartLines.isNotEmpty() || statusItems.isNotEmpty() || records.isNotEmpty()
 
     Scaffold(
         containerColor = Color.Transparent,
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { /* 录入数据逻辑 */ },
-                containerColor = primaryBlue,
-                contentColor = Color.White,
-                shape = CircleShape,
-                icon = { Icon(Icons.Rounded.Edit, contentDescription = "录入") },
-                text = { Text("录入数据", fontWeight = FontWeight.Bold) }
-            )
-        }
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize().background(backgroundBrush)) {
             Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
 
                 // 1. 导航栏
                 CenterAlignedTopAppBar(
-                    title = { Text(metricTitle, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+                    title = {
+                        Text(
+                            metricTitle,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            modifier = Modifier.offset(y = (-15).dp)
+                        )
+                    },
                     navigationIcon = {
-                        IconButton(onClick = { navController.popBackStack() }) {
+                        IconButton(
+                            onClick = { navController.popBackStack() },
+                            modifier = Modifier.offset(y = (-16).dp)
+                        ) {
                             Icon(Icons.Rounded.ArrowBackIosNew, contentDescription = "返回")
+                        }
+                    },
+                    actions = {
+                        Surface(
+                            color = primaryBlue,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .offset(y = 15.dp)
+                                .padding(end = 12.dp)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { showManualInputDialog = true }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Edit,
+                                    contentDescription = "录入数据",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "录入数据",
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -101,14 +162,11 @@ fun MetricDetailScreen(
 
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, top = 1.dp, end = 16.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    // 2. 时间筛选
-                    item { TimeFilterTabs() }
-
                     // 如果没有数据，给一个提示
-                    if (rawBackendData.isEmpty()) {
+                    if (!hasMetricData) {
                         item {
                             Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
                                 Text("暂无指标数据", color = Color.Gray)
@@ -151,15 +209,188 @@ fun MetricDetailScreen(
                     item { Spacer(modifier = Modifier.height(80.dp)) }
                 }
             }
+
+            if (showManualInputDialog) {
+                AlertDialog(
+                    onDismissRequest = {
+                        if (!isSubmittingManualMetric) {
+                            showManualInputDialog = false
+                        }
+                    },
+                    containerColor = Color.White,
+                    shape = RoundedCornerShape(24.dp),
+                    title = {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.Start
+                        ) {
+                            Text(
+                                text = metricTitle,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 24.sp,
+                                color = TextPrimary
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = if (isBloodPressure) "完善收缩压与舒张压后即可保存" else "填写数值后会直接加入指标记录",
+                                color = TextSoft,
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp
+                            )
+                        }
+                    },
+                    text = {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        )
+                        {
+                            if (isBloodPressure) {
+                                MetricInputField(
+                                    value = systolicValue,
+                                    onValueChange = { systolicValue = it },
+                                    label = "收缩压",
+                                    placeholder = "请输入收缩压",
+                                    enabled = !isSubmittingManualMetric
+                                )
+                                MetricInputField(
+                                    value = diastolicValue,
+                                    onValueChange = { diastolicValue = it },
+                                    label = "舒张压",
+                                    placeholder = "请输入舒张压",
+                                    enabled = !isSubmittingManualMetric
+                                )
+                                Text(
+                                    text = "单位固定为 mmHg",
+                                    modifier = Modifier.padding(start = 2.dp, top = 2.dp),
+                                    fontSize = 12.sp,
+                                    color = TextSoft,
+                                    textAlign = TextAlign.Start
+                                )
+                            } else {
+                                MetricInputField(
+                                    value = manualValue,
+                                    onValueChange = { manualValue = it },
+                                    label = "数值",
+                                    placeholder = "请输入数值",
+                                    enabled = !isSubmittingManualMetric
+                                )
+                                MetricInputField(
+                                    value = manualUnit,
+                                    onValueChange = { manualUnit = it },
+                                    label = "单位",
+                                    placeholder = "可选，不填则沿用已有展示",
+                                    enabled = !isSubmittingManualMetric
+                                )
+                            }
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            colors = ButtonDefaults.textButtonColors(contentColor = TextSoft),
+                            onClick = {
+                                showManualInputDialog = false
+                            },
+                            enabled = !isSubmittingManualMetric
+                        ) {
+                            Text("取消")
+                        }
+                    },
+                    confirmButton = {
+                        val canSubmit = if (isBloodPressure) {
+                            systolicValue.trim().isNotEmpty() &&
+                                diastolicValue.trim().isNotEmpty() &&
+                                !isSubmittingManualMetric
+                        } else {
+                            manualValue.trim().isNotEmpty() && !isSubmittingManualMetric
+                        }
+                        Surface(
+                            color = if (canSubmit) primaryBlue else primaryBlue.copy(alpha = 0.45f),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .clickable(
+                                        enabled = canSubmit,
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) {
+                                        if (isBloodPressure) {
+                                            viewModel.addManualBloodPressure(
+                                                systolicValue = systolicValue.trim(),
+                                                diastolicValue = diastolicValue.trim()
+                                            )
+                                        } else {
+                                            viewModel.addManualMetric(
+                                                metricName = metricTitle,
+                                                metricValue = manualValue.trim(),
+                                                metricUnit = manualUnit.trim()
+                                            )
+                                        }
+                                    }
+                                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                if (isSubmittingManualMetric) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = Color.White
+                                    )
+                                } else {
+                                    Text(
+                                        text = "保存",
+                                        color = Color.White,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+                    }
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun MetricInputField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    placeholder: String,
+    enabled: Boolean
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        placeholder = { Text(placeholder) },
+        singleLine = true,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = SurfaceCardSoft,
+            unfocusedContainerColor = SurfaceCardSoft,
+            disabledContainerColor = SurfaceCardSoft,
+            focusedBorderColor = AccentBlue.copy(alpha = 0.55f),
+            unfocusedBorderColor = LightBlueSurface,
+            disabledBorderColor = LightBlueSurface,
+            focusedLabelColor = AccentBlue,
+            unfocusedLabelColor = TextSoft,
+            focusedPlaceholderColor = TextSoft,
+            unfocusedPlaceholderColor = TextSoft
+        )
+    )
 }
 
 // ================= UI 组件 =================
 
 @Composable
 fun DynamicTrendChartCard(title: String, lines: List<ChartLineData>, xLabels: List<String>) {
-    Surface(shape = RoundedCornerShape(16.dp), color = Color.White, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(16.dp), color = SurfaceCard, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(modifier = Modifier.size(28.dp).background(lines.firstOrNull()?.color ?: AccentBlue, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
@@ -201,12 +432,6 @@ fun DynamicTrendChartCard(title: String, lines: List<ChartLineData>, xLabels: Li
                     Canvas(modifier = Modifier.fillMaxSize()) {
                     val width = size.width
                     val height = size.height
-                    val textPaint = Paint().apply {
-                        color = android.graphics.Color.parseColor("#1A1C1E")
-                        textSize = 24f
-                        isAntiAlias = true
-                    }
-
                     for (i in 0..gridLines) {
                         val y = height - (i * (height / gridLines.toFloat()))
                         drawLine(color = DividerLight, start = Offset(0f, y), end = Offset(width, y), strokeWidth = 2f)
@@ -239,8 +464,6 @@ fun DynamicTrendChartCard(title: String, lines: List<ChartLineData>, xLabels: Li
                                 val y = height - ((data[i] - minVal) / range * height)
                                 drawCircle(color = Color.White, radius = 8f, center = Offset(x, y))
                                 drawCircle(color = line.color, radius = 6f, center = Offset(x, y))
-                                val label = data[i].toInt().toString()
-                                drawContext.canvas.nativeCanvas.drawText(label, x + 6f, y - 10f, textPaint)
                             }
                         }
                     }
@@ -265,7 +488,7 @@ fun DynamicTrendChartCard(title: String, lines: List<ChartLineData>, xLabels: Li
 
 @Composable
 fun DynamicStatusCard(title: String, statusItems: List<StatusItemData>, themeColor: Color) {
-    Surface(shape = RoundedCornerShape(16.dp), color = Color.White, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(16.dp), color = SurfaceCard, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(modifier = Modifier.size(28.dp).background(themeColor, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
@@ -301,7 +524,7 @@ fun DynamicRecordsSection(
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
+        color = SurfaceCard,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -344,7 +567,10 @@ fun DynamicRecordCard(record: RecordItemData) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(record.date, fontSize = 14.sp, color = TextSoft)
             Spacer(modifier = Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 record.values.forEach { (name, value) ->
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text("$name: ", fontSize = 16.sp, color = TextPrimary)
@@ -355,24 +581,6 @@ fun DynamicRecordCard(record: RecordItemData) {
             Spacer(modifier = Modifier.height(16.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("数据来源: ${record.source}", fontSize = 12.sp, color = TextSoft)
-            }
-        }
-    }
-}
-
-@Composable
-fun TimeFilterTabs() {
-    val tabs = listOf("6个月", "1年", "2年", "自定义")
-    var selectedIndex by remember { mutableStateOf(0) }
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-        Surface(shape = CircleShape, color = Color.White) {
-            Row(modifier = Modifier.padding(4.dp)) {
-                tabs.forEachIndexed { index, title ->
-                    val isSelected = index == selectedIndex
-                    Box(modifier = Modifier.clip(CircleShape).background(if (isSelected) AccentBlue else Color.Transparent).clickable { selectedIndex = index }.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        Text(title, color = if (isSelected) Color.White else TextSoft, fontSize = 14.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
-                    }
-                }
             }
         }
     }
@@ -462,8 +670,5 @@ fun parseDataToDynamicUI(
 
     return ParsedUIResult(lines, statusItems, sortedRecords, labels)
 }
-
-
-
 
 

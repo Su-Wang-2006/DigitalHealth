@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import cn.andrew.digitalhealth.domain.entity.Metric
 import cn.andrew.digitalhealth.domain.entity.MetricPreferenceCategory
 import cn.andrew.digitalhealth.domain.entity.MetricPreferenceItem
+import cn.andrew.digitalhealth.domain.usecase.metric.AddManualBloodPressureUseCase
+import cn.andrew.digitalhealth.domain.usecase.metric.AddManualMetricUseCase
 import cn.andrew.digitalhealth.domain.usecase.metric.FetchMemberMetricsUseCase
 import cn.andrew.digitalhealth.domain.usecase.metric.GetMetricPreferencesUseCase
 import cn.andrew.digitalhealth.domain.usecase.metric.SaveMetricPreferencesUseCase
@@ -24,6 +26,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class MetricViewModel @Inject constructor(
+    private val addManualBloodPressureUseCase: AddManualBloodPressureUseCase,
+    private val addManualMetricUseCase: AddManualMetricUseCase,
     private val fetchMemberMetricsUseCase: FetchMemberMetricsUseCase,
     private val getMetricPreferencesUseCase: GetMetricPreferencesUseCase,
     private val saveMetricPreferencesUseCase: SaveMetricPreferencesUseCase
@@ -41,17 +45,27 @@ class MetricViewModel @Inject constructor(
     private val _selectedCategoryIndex = MutableStateFlow(0)
     val selectedCategoryIndex: StateFlow<Int> = _selectedCategoryIndex.asStateFlow()
 
+    private val _isSubmittingManualMetric = MutableStateFlow(false)
+    val isSubmittingManualMetric: StateFlow<Boolean> = _isSubmittingManualMetric.asStateFlow()
+
+    private val _manualMetricMessage = MutableStateFlow<String?>(null)
+    val manualMetricMessage: StateFlow<String?> = _manualMetricMessage.asStateFlow()
+
     private var cachedDomainMetrics: List<Metric> = emptyList()
+    private var currentMemberId: Long? = null
+    private var hasCustomizedMetricSelection = false
 
     init {
         loadMetricPreferences()
     }
 
     fun loadMemberMetrics(memberId: Long, limit: Int = 30) {
+        currentMemberId = memberId
         viewModelScope.launch {
             try {
                 val items = fetchMemberMetricsUseCase(memberId, limit)
                 cachedDomainMetrics = items
+                applyAutoSelectionIfNeeded(items)
                 _rawMetricsList.value = items.map { it.toDto() }
                 _metricsList.value = buildSelectedMetricCards(items)
             } catch (_: Exception) {
@@ -83,39 +97,113 @@ class MetricViewModel @Inject constructor(
         refreshMetricCards()
     }
 
+    fun addManualMetric(metricName: String, metricValue: String, metricUnit: String?) {
+        val memberId = currentMemberId
+        if (memberId == null) {
+            _manualMetricMessage.value = "当前成员信息未准备好"
+            return
+        }
+
+        viewModelScope.launch {
+            try {
+                _isSubmittingManualMetric.value = true
+                _manualMetricMessage.value = null
+                addManualMetricUseCase(
+                    memberId = memberId,
+                    metricName = metricName,
+                    metricValue = metricValue,
+                    metricUnit = metricUnit?.trim()?.ifEmpty { null }
+                )
+                val items = fetchMemberMetricsUseCase(memberId, 30)
+                cachedDomainMetrics = items
+                applyAutoSelectionIfNeeded(items)
+                _rawMetricsList.value = items.map { it.toDto() }
+                _metricsList.value = buildSelectedMetricCards(items)
+                _manualMetricMessage.value = "录入成功"
+            } catch (e: Exception) {
+                _manualMetricMessage.value = e.message ?: "录入失败"
+            } finally {
+                _isSubmittingManualMetric.value = false
+            }
+        }
+    }
+
+    fun addManualBloodPressure(systolicValue: String, diastolicValue: String) {
+        val memberId = currentMemberId
+        if (memberId == null) {
+            _manualMetricMessage.value = "当前成员信息未准备好"
+            return
+        }
+
+        viewModelScope.launch {
+            try {
+                _isSubmittingManualMetric.value = true
+                _manualMetricMessage.value = null
+                addManualBloodPressureUseCase(
+                    memberId = memberId,
+                    systolicValue = systolicValue,
+                    diastolicValue = diastolicValue
+                )
+                val items = fetchMemberMetricsUseCase(memberId, 30)
+                cachedDomainMetrics = items
+                applyAutoSelectionIfNeeded(items)
+                _rawMetricsList.value = items.map { it.toDto() }
+                _metricsList.value = buildSelectedMetricCards(items)
+                _manualMetricMessage.value = "录入成功"
+            } catch (e: Exception) {
+                _manualMetricMessage.value = e.message ?: "录入失败"
+            } finally {
+                _isSubmittingManualMetric.value = false
+            }
+        }
+    }
+
+    fun consumeManualMetricMessage() {
+        _manualMetricMessage.value = null
+    }
+
     fun saveEditedMetrics() {
         viewModelScope.launch {
             saveMetricPreferencesUseCase(_editCategories.value.toDomainPreferences())
         }
+        hasCustomizedMetricSelection = true
         refreshMetricCards()
     }
 
     private fun loadMetricPreferences() {
         viewModelScope.launch {
             val savedPreferences = getMetricPreferencesUseCase()
-            val categories = if (savedPreferences.isNotEmpty()) {
-                savedPreferences.toEditCategories()
-            } else {
-                defaultEditCategories().also { defaults ->
-                    saveMetricPreferencesUseCase(defaults.toDomainPreferences())
-                }
+            val defaultCategories = defaultEditCategories()
+            val savedCategories = savedPreferences.toEditCategories()
+            val categories = mergeCategoriesWithSavedState(defaultCategories, savedCategories)
+            hasCustomizedMetricSelection = savedPreferences.isNotEmpty() && savedCategories != defaultCategories
+
+            if (savedPreferences.isEmpty() || categories != savedCategories) {
+                saveMetricPreferencesUseCase(categories.toDomainPreferences())
             }
+
             _editCategories.value = categories
             refreshMetricCards()
         }
     }
 
     private fun buildSelectedMetricCards(items: List<Metric>): List<MetricItem> {
-        return selectedMetricConfigs().map { config ->
+        val configsToShow = if (hasCustomizedMetricSelection) {
+            selectedMetricConfigs()
+        } else {
+            allMetricConfigs().filter { hasMetricData(items, it.title) }
+                .ifEmpty { selectedMetricConfigs() }
+        }
+
+        return configsToShow.map { config ->
             if (config.title == "血压") buildBloodPressureCard(items, config)
             else buildRegularMetricCard(items, config)
         }
     }
 
-    private fun selectedMetricConfigs(): List<SelectedMetricConfig> {
+    private fun allMetricConfigs(): List<SelectedMetricConfig> {
         return _editCategories.value
             .flatMap { it.items }
-            .filter { it.isSelected }
             .map { item ->
                 when {
                     item.name.startsWith("血糖") -> SelectedMetricConfig("血糖", "mmol/L")
@@ -126,6 +214,37 @@ class MetricViewModel @Inject constructor(
                     else -> SelectedMetricConfig(item.name, "")
                 }
             }
+            .distinctBy { it.title }
+    }
+
+    private fun selectedMetricConfigs(): List<SelectedMetricConfig> {
+        return allMetricConfigs()
+            .filter { config ->
+                _editCategories.value
+                    .flatMap { it.items }
+                    .any { it.isSelected && normalizeMetricName(it.name) == config.title }
+            }
+    }
+
+    private fun normalizeMetricName(name: String): String {
+        return when {
+            name.startsWith("血糖") -> "血糖"
+            name.startsWith("血压") -> "血压"
+            name.startsWith("血氧") -> "血氧"
+            name.startsWith("心率") -> "心率"
+            name.startsWith("体温") -> "体温"
+            else -> name
+        }
+    }
+
+    private fun hasMetricData(items: List<Metric>, metricTitle: String): Boolean {
+        return if (metricTitle == "血压") {
+            val systolic = items.find { it.title == "收缩压" }
+            val diastolic = items.find { it.title == "舒张压" }
+            systolic?.values?.isNotEmpty() == true || diastolic?.values?.isNotEmpty() == true
+        } else {
+            items.find { it.title == metricTitle }?.values?.isNotEmpty() == true
+        }
     }
 
     private fun buildRegularMetricCard(items: List<Metric>, config: SelectedMetricConfig): MetricItem {
@@ -169,6 +288,26 @@ class MetricViewModel @Inject constructor(
         _metricsList.value = buildSelectedMetricCards(cachedDomainMetrics)
     }
 
+    private fun applyAutoSelectionIfNeeded(items: List<Metric>) {
+        if (hasCustomizedMetricSelection) {
+            return
+        }
+
+        val configsToShow = allMetricConfigs().filter { hasMetricData(items, it.title) }
+        if (configsToShow.isEmpty()) {
+            return
+        }
+
+        val selectedTitles = configsToShow.map { it.title }.toSet()
+        _editCategories.value = _editCategories.value.map { category ->
+            category.copy(
+                items = category.items.map { item ->
+                    item.copy(isSelected = selectedTitles.contains(normalizeMetricName(item.name)))
+                }
+            )
+        }
+    }
+
     private fun Metric.toDto(): MetricItemDto = MetricItemDto(
         metricName = title,
         unit = unit,
@@ -207,27 +346,103 @@ class MetricViewModel @Inject constructor(
         }
     }
 
+    private fun mergeCategoriesWithSavedState(
+        defaults: List<EditCategory>,
+        saved: List<EditCategory>
+    ): List<EditCategory> {
+        if (saved.isEmpty()) return defaults
+
+        val selectedStateByName = saved
+            .flatMap { it.items }
+            .associate { item -> item.name to item.isSelected }
+
+        return defaults.map { category ->
+            category.copy(
+                items = category.items.map { item ->
+                    item.copy(isSelected = selectedStateByName[item.name] ?: item.isSelected)
+                }
+            )
+        }
+    }
+
     private fun defaultEditCategories(): List<EditCategory> {
         return listOf(
             EditCategory(
                 id = "1",
-                name = "血液",
+                name = "心血管",
                 items = listOf(
-                    EditMetricItem("1-1", "血糖", true),
-                    EditMetricItem("1-2", "血压", true),
-                    EditMetricItem("1-3", "血氧", true),
-                    EditMetricItem("1-4", "心率", true),
-                    EditMetricItem("1-5", "体温", false)
+                    EditMetricItem("1-1", "血压", true),
+                    EditMetricItem("1-2", "血糖", true),
+                    EditMetricItem("1-3", "甘油三酯", true),
+                    EditMetricItem("1-4", "总胆固醇", true),
+                    EditMetricItem("1-5", "高密度脂蛋白胆固醇", false),
+                    EditMetricItem("1-6", "低密度脂蛋白胆固醇", false),
+                    EditMetricItem("1-7", "载脂蛋白A1", false),
+                    EditMetricItem("1-8", "载脂蛋白B", false),
+                    EditMetricItem("1-9", "脂蛋白A", false)
                 )
             ),
             EditCategory(
                 id = "2",
-                name = "肾脏",
-                items = listOf(EditMetricItem("2-1", "尿酸", false))
+                name = "肝脏",
+                items = listOf(
+                    EditMetricItem("2-1", "γ-谷氨酰基转移酶", false),
+                    EditMetricItem("2-2", "总胆红素", false),
+                    EditMetricItem("2-3", "直接胆红素", false),
+                    EditMetricItem("2-4", "间接胆红素", false),
+                    EditMetricItem("2-5", "丙氨酸氨基转移酶", false),
+                    EditMetricItem("2-6", "天门冬氨酸氨基转移酶", false),
+                    EditMetricItem("2-7", "总蛋白", false),
+                    EditMetricItem("2-8", "白蛋白", false),
+                    EditMetricItem("2-9", "球蛋白", false)
+                )
             ),
-            EditCategory(id = "3", name = "肝脏", items = emptyList()),
-            EditCategory(id = "4", name = "胃部", items = emptyList()),
-            EditCategory(id = "5", name = "胆囊", items = emptyList())
+            EditCategory(
+                id = "3",
+                name = "肾脏",
+                items = listOf(
+                    EditMetricItem("3-1", "肌酐", false),
+                    EditMetricItem("3-2", "尿素氮", false),
+                    EditMetricItem("3-3", "尿酸", false),
+                    EditMetricItem("3-4", "尿白蛋白/肌酐比值", false),
+                    EditMetricItem("3-5", "肾小球滤过率", false)
+                )
+            ),
+            EditCategory(
+                id = "4",
+                name = "血液",
+                items = listOf(
+                    EditMetricItem("4-1", "血红细胞数目", false),
+                    EditMetricItem("4-2", "白细胞计数", false),
+                    EditMetricItem("4-3", "淋巴细胞绝对值", false),
+                    EditMetricItem("4-4", "嗜中性粒细胞百分比", false),
+                    EditMetricItem("4-5", "单核细胞百分比", false),
+                    EditMetricItem("4-6", "嗜酸性粒细胞百分比", false),
+                    EditMetricItem("4-7", "嗜碱性粒细胞百分比", false),
+                    EditMetricItem("4-8", "嗜中性粒细胞绝对值", false),
+                    EditMetricItem("4-9", "单核细胞绝对值", false),
+                    EditMetricItem("4-10", "嗜酸性粒细胞绝对值", false),
+                    EditMetricItem("4-11", "嗜碱性粒细胞绝对值", false),
+                    EditMetricItem("4-12", "平均红细胞血红蛋白含量", false),
+                    EditMetricItem("4-13", "红细胞分布宽度标准差", false),
+                    EditMetricItem("4-14", "血红蛋白浓度", false),
+                    EditMetricItem("4-15", "血小板", false),
+                    EditMetricItem("4-16", "红细胞比容", false),
+                    EditMetricItem("4-17", "淋巴细胞百分比", false),
+                    EditMetricItem("4-18", "平均红细胞血红蛋白浓度", false),
+                    EditMetricItem("4-19", "平均红细胞体积", false)
+                )
+            ),
+            EditCategory(
+                id = "5",
+                name = "其他",
+                items = listOf(
+                    EditMetricItem("5-1", "体质指数", true),
+                    EditMetricItem("5-2", "身高", false),
+                    EditMetricItem("5-3", "体重", true),
+                    EditMetricItem("5-4", "头围", false)
+                )
+            )
         )
     }
 

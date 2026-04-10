@@ -21,4 +21,21 @@ class FetchMemberMetricsUseCase @Inject constructor(private val repository: Metr
     suspend operator fun invoke(memberId: Long, limit: Int) = repository.fetchMemberMetrics(memberId, limit)
 }
 
+class AddManualMetricUseCase @Inject constructor(private val repository: MetricRepository) {
+    suspend operator fun invoke(
+        memberId: Long,
+        metricName: String,
+        metricValue: String,
+        metricUnit: String?
+    ) = repository.addManualMetric(memberId, metricName, metricValue, metricUnit)
+}
+
+class AddManualBloodPressureUseCase @Inject constructor(private val repository: MetricRepository) {
+    suspend operator fun invoke(
+        memberId: Long,
+        systolicValue: String,
+        diastolicValue: String
+    ) = repository.addManualBloodPressure(memberId, systolicValue, diastolicValue)
+}
+
 

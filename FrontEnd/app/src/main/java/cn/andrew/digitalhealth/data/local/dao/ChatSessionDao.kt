@@ -22,6 +22,9 @@ interface ChatSessionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(session: ChatSessionEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(sessions: List<ChatSessionEntity>)
+
     @Query("DELETE FROM chat_sessions WHERE id = :sessionId")
     suspend fun deleteById(sessionId: String)
 }

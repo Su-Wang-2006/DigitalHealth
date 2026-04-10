@@ -4,7 +4,9 @@ import cn.andrew.digitalhealth.data.model.AiAnalysisResponse
 import cn.andrew.digitalhealth.data.model.ArchiveDetailResponse
 import cn.andrew.digitalhealth.data.model.ArchiveListResponse
 import cn.andrew.digitalhealth.data.model.ChatBaseResponse
+import cn.andrew.digitalhealth.data.model.ChatMessagesPayload
 import cn.andrew.digitalhealth.data.model.ChatReplyData
+import cn.andrew.digitalhealth.data.model.ChatSessionsPayload
 import cn.andrew.digitalhealth.data.model.ChatTextRequest
 import cn.andrew.digitalhealth.data.model.ChatVoiceRequest
 import cn.andrew.digitalhealth.data.model.ChatVoiceResponse
@@ -12,6 +14,8 @@ import cn.andrew.digitalhealth.data.model.CreateMemberResponse
 import cn.andrew.digitalhealth.data.model.LoginRequest
 import cn.andrew.digitalhealth.data.model.LoginResponse
 import cn.andrew.digitalhealth.data.model.MemberListResponse
+import cn.andrew.digitalhealth.data.model.ManualMetricRequest
+import cn.andrew.digitalhealth.data.model.ManualMetricResponse
 import cn.andrew.digitalhealth.data.model.MetricsResponse
 import cn.andrew.digitalhealth.data.model.OcrResponse
 import cn.andrew.digitalhealth.data.model.OrganResponse
@@ -94,9 +98,18 @@ interface ApiService {
         @Part file: MultipartBody.Part
     ): ChatBaseResponse<ChatReplyData>
 
+    @GET("/api/chat/sessions")
+    suspend fun getChatSessions(): ChatBaseResponse<ChatSessionsPayload>
+
+    @GET("/api/chat/sessions/{sessionId}/messages")
+    suspend fun getChatMessages(@Path("sessionId") sessionId: String): ChatBaseResponse<ChatMessagesPayload>
+
     @GET("api/metrics")
     suspend fun getMemberMetrics(
         @Query("memberId") memberId: Long,
         @Query("limit") limit: Int = 30
     ): MetricsResponse
+
+    @POST("api/metrics/manual")
+    suspend fun addManualMetric(@Body request: ManualMetricRequest): ManualMetricResponse
 }

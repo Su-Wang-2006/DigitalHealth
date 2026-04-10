@@ -18,5 +18,6 @@ data class ChatMessage(
     val voiceDuration: Int = 0,
     val voiceFilePath: String? = null,
     val isPlaying: Boolean = false,
-    val playProgress: Float = 0f
+    val playProgress: Float = 0f,
+    val createdAt: Long = System.currentTimeMillis()
 )

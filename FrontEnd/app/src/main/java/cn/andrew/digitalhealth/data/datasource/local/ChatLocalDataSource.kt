@@ -20,4 +20,5 @@ class ChatLocalDataSource @Inject constructor(
     suspend fun upsertMessages(items: List<ChatMessageEntity>) = chatMessageDao.upsertAll(items)
     suspend fun clearMessages(sessionId: String) = chatMessageDao.clearBySession(sessionId)
     suspend fun upsertSession(item: ChatSessionEntity) = chatSessionDao.upsert(item)
+    suspend fun upsertSessions(items: List<ChatSessionEntity>) = chatSessionDao.upsertAll(items)
 }

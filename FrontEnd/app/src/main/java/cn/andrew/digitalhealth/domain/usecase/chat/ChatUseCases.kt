@@ -25,6 +25,14 @@ class SaveChatMessageUseCase @Inject constructor(private val repository: ChatRep
     suspend operator fun invoke(sessionId: String, message: ChatMessage) = repository.saveMessage(sessionId, message)
 }
 
+class RefreshChatSessionsUseCase @Inject constructor(private val repository: ChatRepository) {
+    suspend operator fun invoke() = repository.refreshSessionsFromRemote()
+}
+
+class RefreshChatSessionMessagesUseCase @Inject constructor(private val repository: ChatRepository) {
+    suspend operator fun invoke(sessionId: String) = repository.refreshSessionMessagesFromRemote(sessionId)
+}
+
 class SendChatTextUseCase @Inject constructor(private val repository: ChatRepository) {
     suspend operator fun invoke(command: ChatTextCommand) = repository.sendTextMessage(command)
 }

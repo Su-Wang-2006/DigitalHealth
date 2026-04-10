@@ -111,7 +111,7 @@ fun ChatMessage.toLocalEntity(sessionId: String): ChatMessageEntity = ChatMessag
     isVoice = isVoice,
     voiceDuration = voiceDuration,
     voiceFilePath = voiceFilePath,
-    createdAt = System.currentTimeMillis()
+    createdAt = createdAt
 )
 
 fun ChatMessageEntity.toDomain(): ChatMessage = ChatMessage(
@@ -122,7 +122,8 @@ fun ChatMessageEntity.toDomain(): ChatMessage = ChatMessage(
     isImage = isImage,
     isVoice = isVoice,
     voiceDuration = voiceDuration,
-    voiceFilePath = voiceFilePath
+    voiceFilePath = voiceFilePath,
+    createdAt = createdAt
 )
 
 fun ChatSessionEntity.toDomain(): ChatSession = ChatSession(
@@ -146,7 +147,7 @@ fun MetricItemDto.toDomain(): Metric = Metric(
     unit = unit.orEmpty(),
     values = values.orEmpty().map { value ->
         MetricValue(
-            label = value.time?.take(10).orEmpty(),
+            label = value.time.orEmpty(),
             value = value.value ?: "-"
         )
     }

@@ -44,6 +44,22 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addResourceHandler("/storage/**")
                 .addResourceLocations(actualStoragePath)
                 .setCachePeriod(3600);
+
+        Path chatFileDirectory;
+        if (storagePath == null || storagePath.trim().isEmpty()) {
+            chatFileDirectory = Paths.get(System.getProperty("user.dir"), "data", "chat-files");
+        } else {
+            chatFileDirectory = Paths.get(storagePath, "chat-files");
+        }
+
+        String actualChatFilePath = chatFileDirectory.toAbsolutePath().normalize().toUri().toString();
+        if (!actualChatFilePath.endsWith("/")) {
+            actualChatFilePath = actualChatFilePath + "/";
+        }
+
+        registry.addResourceHandler("/chat-files/**")
+                .addResourceLocations(actualChatFilePath)
+                .setCachePeriod(3600);
     }
 
     @Override
@@ -74,6 +90,12 @@ public class WebConfig implements WebMvcConfigurer {
                 .maxAge(3600);
 
         registry.addMapping("/storage/**")
+                .allowedOriginPatterns(allowedPatterns)
+                .allowedMethods("GET", "OPTIONS")
+                .allowedHeaders("Accept", "Range")
+                .maxAge(3600);
+
+        registry.addMapping("/chat-files/**")
                 .allowedOriginPatterns(allowedPatterns)
                 .allowedMethods("GET", "OPTIONS")
                 .allowedHeaders("Accept", "Range")

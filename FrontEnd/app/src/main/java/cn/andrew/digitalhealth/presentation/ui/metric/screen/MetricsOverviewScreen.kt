@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Edit
@@ -15,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,7 +63,10 @@ fun HealthMetricsContent(
                     Surface(
                         color = AccentBlue,
                         shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.clickable {
+                        modifier = Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {
                             navController.navigate("edit_metrics")
                         }
                     ) {
@@ -94,13 +99,10 @@ fun HealthMetricsContent(
 @Composable
 fun MetricCardItem(
     metric: MetricItem,
-    onClick: () -> Unit // 新增点击回调参数
+    onClick: () -> Unit
 ) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp)) // 保证点击波纹（Ripple）也是圆角的
-            .clickable { onClick() },        // 绑定点击事件
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = SurfaceCard
     ) {
@@ -116,18 +118,60 @@ fun MetricCardItem(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(text = metric.unit, color = AccentBlue.copy(alpha = 0.7f), fontSize = 13.sp)
                 }
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
                     val firstItem = metric.values.first()
-                    Column {
-                        Text(text = firstItem.value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(text = firstItem.label, fontSize = 12.sp, color = TextSoft)
+                    if (metric.title == "血压" && firstItem.value.contains("/")) {
+                        val parts = firstItem.value.split("/", limit = 2)
+                        val systolic = parts.getOrElse(0) { "-" }
+                        val diastolic = parts.getOrElse(1) { "-" }
+                        if (systolic == "-" || diastolic == "-") {
+                            Column {
+                                Text(
+                                    text = "暂无数据",
+                                    fontSize = 13.sp,
+                                    color = TextSoft
+                                )
+                            }
+                        } else {
+                            Column {
+                                Text(
+                                    text = "$systolic / $diastolic",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextPrimary
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = firstItem.label.take(10),
+                                    fontSize = 12.sp,
+                                    color = TextSoft
+                                )
+                            }
+                        }
+                    } else {
+                        Column {
+                            if (firstItem.value == "-") {
+                                Text(
+                                    text = "暂无数据",
+                                    fontSize = 13.sp,
+                                    color = TextSoft
+                                )
+                            } else {
+                                Text(text = firstItem.value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(text = firstItem.label.take(10), fontSize = 12.sp, color = TextSoft)
+                            }
+                        }
                     }
                 }
             }
             Box(
-                modifier = Modifier.size(32.dp).background(AccentBlue, CircleShape),
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(AccentBlue, CircleShape)
+                    .clickable { onClick() },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowForward, "详情", tint = Color.White, modifier = Modifier.size(18.dp))
@@ -135,4 +179,3 @@ fun MetricCardItem(
         }
     }
 }
-

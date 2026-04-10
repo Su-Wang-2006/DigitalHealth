@@ -7,6 +7,7 @@ import shukangbao.ai.database.Member;
 import shukangbao.ai.database.MetricRecord;
 import shukangbao.ai.database.MetricRecordRepository;
 import shukangbao.ai.database.Report;
+import shukangbao.ai.database.ReportRepository;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -26,6 +27,9 @@ public class MetricService {
 
     @Autowired
     private MetricRecordRepository metricRecordRepository;
+
+    @Autowired
+    private ReportRepository reportRepository;
 
     @Transactional
     public void extractAndStoreFromStructuredJson(Report report, String structuredJson) {
@@ -110,6 +114,10 @@ public class MetricService {
                 group.unit = record.getMetricUnit();
                 group.values = new ArrayList<>();
                 groupMap.put(name, group);
+            } else if ((group.unit == null || group.unit.isBlank())
+                    && record.getMetricUnit() != null
+                    && !record.getMetricUnit().isBlank()) {
+                group.unit = record.getMetricUnit();
             }
 
             if (group.values.size() >= perMetricLimit) {
@@ -123,6 +131,77 @@ public class MetricService {
         }
 
         return new ArrayList<>(groupMap.values());
+    }
+
+    @Transactional
+    public void addManualMetric(Long currentUserId, Member member, String metricName, String metricValue, String metricUnit) {
+        if (member == null || member.getId() == null) {
+            throw new IllegalArgumentException("成员不存在");
+        }
+
+        String safeName = metricName == null ? "" : metricName.trim();
+        String safeValue = metricValue == null ? "" : metricValue.trim();
+        String safeUnit = metricUnit == null ? "" : metricUnit.trim();
+
+        if (safeName.isEmpty()) {
+            throw new IllegalArgumentException("指标名称不能为空");
+        }
+        if (safeValue.isEmpty()) {
+            throw new IllegalArgumentException("指标数值不能为空");
+        }
+
+        Report report = reportRepository
+                .findTopByMemberIdAndMemberAccountIdOrderByCreatedAtDesc(member.getId(), currentUserId)
+                .orElseThrow(() -> new IllegalStateException("当前成员暂无可关联的报告"));
+
+        MetricRecord record = new MetricRecord();
+        record.setReport(report);
+        record.setMember(member);
+        record.setMetricName(safeName);
+        record.setMetricValue(safeValue);
+        record.setMetricUnit(safeUnit.isEmpty() ? null : safeUnit);
+        record.setReportCreatedAt(LocalDateTime.now());
+        metricRecordRepository.save(record);
+    }
+
+    @Transactional
+    public void addManualBloodPressure(Long currentUserId, Member member, String systolicValue, String diastolicValue, String metricUnit) {
+        if (member == null || member.getId() == null) {
+            throw new IllegalArgumentException("成员不存在");
+        }
+
+        String safeSystolic = systolicValue == null ? "" : systolicValue.trim();
+        String safeDiastolic = diastolicValue == null ? "" : diastolicValue.trim();
+        if (safeSystolic.isEmpty() || safeDiastolic.isEmpty()) {
+            throw new IllegalArgumentException("收缩压和舒张压不能为空");
+        }
+
+        Report report = reportRepository
+                .findTopByMemberIdAndMemberAccountIdOrderByCreatedAtDesc(member.getId(), currentUserId)
+                .orElseThrow(() -> new IllegalStateException("当前成员暂无可关联的报告"));
+
+        LocalDateTime now = LocalDateTime.now();
+        String safeUnit = metricUnit == null || metricUnit.trim().isEmpty() ? "mmHg" : metricUnit.trim();
+        saveManualMetricRecord(report, member, "收缩压", safeSystolic, safeUnit, now);
+        saveManualMetricRecord(report, member, "舒张压", safeDiastolic, safeUnit, now);
+    }
+
+    private void saveManualMetricRecord(
+            Report report,
+            Member member,
+            String metricName,
+            String metricValue,
+            String metricUnit,
+            LocalDateTime reportCreatedAt
+    ) {
+        MetricRecord record = new MetricRecord();
+        record.setReport(report);
+        record.setMember(member);
+        record.setMetricName(metricName);
+        record.setMetricValue(metricValue);
+        record.setMetricUnit(metricUnit == null || metricUnit.isBlank() ? null : metricUnit);
+        record.setReportCreatedAt(reportCreatedAt);
+        metricRecordRepository.save(record);
     }
 
     public static class MetricGroupDTO {

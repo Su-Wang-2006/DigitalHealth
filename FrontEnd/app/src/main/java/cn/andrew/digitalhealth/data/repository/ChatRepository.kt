@@ -83,6 +83,54 @@ class ChatRepository @Inject constructor(
         }
     }
 
+    override suspend fun refreshSessionsFromRemote(): List<ChatSession> {
+        val response = remoteDataSource.getSessions()
+        val sessions = response.data?.sessions.orEmpty().map { item ->
+            ChatSession(
+                id = item.sessionId,
+                title = item.title,
+                lastMessage = item.lastMessage,
+                createdAt = item.createdAt,
+                updatedAt = item.updatedAt
+            )
+        }
+        if (sessions.isNotEmpty()) {
+            localDataSource.upsertSessions(
+                sessions.map {
+                    ChatSessionEntity(
+                        id = it.id,
+                        title = it.title,
+                        lastMessage = it.lastMessage,
+                        createdAt = it.createdAt,
+                        updatedAt = it.updatedAt
+                    )
+                }
+            )
+        }
+        return sessions
+    }
+
+    override suspend fun refreshSessionMessagesFromRemote(sessionId: String): List<ChatMessage> {
+        val response = remoteDataSource.getMessages(sessionId)
+        val messages = response.data?.messages.orEmpty().map { item ->
+            ChatMessage(
+                id = item.id,
+                text = item.text,
+                isUser = item.isUser,
+                imageUrl = item.imageUrl,
+                isImage = item.isImage,
+                isVoice = item.isVoice,
+                voiceDuration = item.voiceDuration,
+                voiceFilePath = item.voiceFilePath,
+                createdAt = item.createdAt
+            )
+        }
+        if (messages.isNotEmpty()) {
+            replaceSessionMessages(sessionId, messages)
+        }
+        return messages
+    }
+
     override suspend fun sendTextMessage(command: ChatTextCommand): ChatReplyResult {
         val response = remoteDataSource.sendTextMessage(command.sessionId, command.message)
         return ChatReplyResult(

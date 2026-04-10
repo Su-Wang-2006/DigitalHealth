@@ -10,17 +10,29 @@ import shukangbao.ai.ocr.ReportProcessor;
 import shukangbao.ai.rag.VectorRAG;
 
 import java.io.File;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
 import java.util.logging.Logger;
 
 @Service
 public class ChatService {
 
     private static final Logger LOGGER = Logger.getLogger(ChatService.class.getName());
+    private static final int HISTORY_RESTORE_LIMIT = 20;
+    private static final String PHOTO_ANALYSIS_PROMPT = "请帮我分析这份报告";
 
-    public String textChat(String sessionId, String message) {
-        LOGGER.info("[Chat] 文本问答, session=" + sessionId);
+    private final ChatPersistenceStore chatPersistenceStore;
 
-        KimiChatClient client = ChatSession.getOrCreate(sessionId);
+    public ChatService(ChatPersistenceStore chatPersistenceStore) {
+        this.chatPersistenceStore = chatPersistenceStore;
+    }
+
+    public String textChat(long userId, String sessionId, String message) {
+        LOGGER.info("[Chat] text chat, session=" + sessionId);
+
+        KimiChatClient client = ChatSession.getOrCreate(buildMemorySessionKey(userId, sessionId));
+        hydrateClientIfNeeded(userId, sessionId, client);
 
         if (ChatSession.hasRAG()) {
             try {
@@ -28,30 +40,33 @@ public class ChatService {
                 JSONObject ragResult = rag.ask(message);
                 String ragContent = ragResult.optString("data", "");
                 if (!ragContent.isEmpty()) {
-                    String ragContext = "【参考资料】以下是从知识库检索到的相关信息，请结合这些信息回答用户问题：\n" + ragContent;
+                    String ragContext = "以下是知识库召回的相关内容，请结合它回答用户问题：\n" + ragContent;
                     client.injectContext("system", ragContext);
-                    LOGGER.info("[Chat] RAG 检索结果已注入上下文");
+                    LOGGER.info("[Chat] injected RAG context");
                 }
             } catch (Exception e) {
-                LOGGER.warning("[Chat] RAG 检索失败: " + e.getMessage());
+                LOGGER.warning("[Chat] RAG failed: " + e.getMessage());
             }
         }
 
-        return client.sendChat(message);
+        String reply = client.sendChat(message);
+        long now = Instant.now().toEpochMilli();
+        persistTextExchange(userId, sessionId, message, reply, now);
+        return reply;
     }
 
-    public String photoChat(String sessionId, String imagePath, String reportType) {
-        LOGGER.info("[Chat] 图片问答, session=" + sessionId);
+    public String photoChat(long userId, String sessionId, String imagePath, String reportType, String imageUrl) {
+        LOGGER.info("[Chat] photo chat, session=" + sessionId);
 
         String ocrText;
         try {
             LocalImageOCRProcessor ocrProcessor = new LocalImageOCRProcessor();
             ocrText = ocrProcessor.processLocalFile(imagePath);
             if (ocrText == null || ocrText.trim().isEmpty()) {
-                return "[错误] OCR 识别失败";
+                return "[异常] OCR 结果为空";
             }
         } catch (Exception e) {
-            return "[错误] OCR 失败: " + e.getMessage();
+            return "[异常] OCR 失败: " + e.getMessage();
         }
 
         String structuredJson;
@@ -73,31 +88,111 @@ public class ChatService {
             JSONObject input = new JSONObject().put("markdown", ocrText);
             structuredJson = processor.process(input, "chat_photo_upload");
         } catch (Exception e) {
-            return "[错误] 报告解析失败: " + e.getMessage();
+            return "[异常] 报告解析失败: " + e.getMessage();
         }
 
-        KimiChatClient client = ChatSession.getOrCreate(sessionId);
-        client.injectContext("user", "用户上传报告如下：\n" + structuredJson + "\n请结合结构化内容作答。");
-        return client.sendChat("请帮我分析这份报告");
+        KimiChatClient client = ChatSession.getOrCreate(buildMemorySessionKey(userId, sessionId));
+        hydrateClientIfNeeded(userId, sessionId, client);
+        client.injectContext("user", "这是一份结构化后的医疗报告，请基于它回答：\n" + structuredJson);
+        String reply = client.sendChat(PHOTO_ANALYSIS_PROMPT);
+
+        long now = Instant.now().toEpochMilli();
+        chatPersistenceStore.saveMessage(userId, sessionId, new ChatHistoryMessageItem(
+                UUID.randomUUID().toString(),
+                "[" + reportType + "]",
+                true,
+                imageUrl,
+                true,
+                false,
+                0,
+                null,
+                now
+        ));
+        chatPersistenceStore.saveMessage(userId, sessionId, new ChatHistoryMessageItem(
+                UUID.randomUUID().toString(),
+                reply,
+                false,
+                null,
+                false,
+                false,
+                0,
+                null,
+                now + 1
+        ));
+        return reply;
     }
 
-    public String voiceChat(String sessionId, String transcript) {
-        LOGGER.info("[Chat] 语音问答, session=" + sessionId);
-        return textChat(sessionId, transcript);
+    public String voiceChat(long userId, String sessionId, String transcript) {
+        LOGGER.info("[Chat] voice chat, session=" + sessionId);
+        return textChat(userId, sessionId, transcript);
     }
 
     public String recognizeSpeech(File audioFile) {
-        LOGGER.info("[Chat] 调用 ASR: " + audioFile.getName());
+        LOGGER.info("[Chat] ASR: " + audioFile.getName());
         if (audioFile.length() > 5 * 1024 * 1024) {
-            LOGGER.warning("音频文件过大");
+            LOGGER.warning("audio file is too large");
             return "";
         }
 
         String result = AsrService.recognize(audioFile);
         if (result == null || result.trim().isEmpty()) {
-            LOGGER.warning("ASR 识别失败");
+            LOGGER.warning("ASR result is empty");
             return "";
         }
         return result;
+    }
+
+    public List<ChatHistorySessionItem> getSessions(long userId) {
+        return chatPersistenceStore.getSessions(userId);
+    }
+
+    public List<ChatHistoryMessageItem> getMessages(long userId, String sessionId) {
+        return chatPersistenceStore.getMessages(userId, sessionId);
+    }
+
+    private void hydrateClientIfNeeded(long userId, String sessionId, KimiChatClient client) {
+        if (client.getHistorySize() > 1) {
+            return;
+        }
+
+        for (ChatHistoryMessageItem item : chatPersistenceStore.getRecentMessages(userId, sessionId, HISTORY_RESTORE_LIMIT)) {
+            String content = item.text();
+            if ((content == null || content.isBlank()) && item.isImage()) {
+                content = "[图片]";
+            }
+            if (content == null || content.isBlank()) {
+                continue;
+            }
+            client.injectContext(item.isUser() ? "user" : "assistant", content);
+        }
+    }
+
+    private void persistTextExchange(long userId, String sessionId, String message, String reply, long now) {
+        chatPersistenceStore.saveMessage(userId, sessionId, new ChatHistoryMessageItem(
+                UUID.randomUUID().toString(),
+                message,
+                true,
+                null,
+                false,
+                false,
+                0,
+                null,
+                now
+        ));
+        chatPersistenceStore.saveMessage(userId, sessionId, new ChatHistoryMessageItem(
+                UUID.randomUUID().toString(),
+                reply,
+                false,
+                null,
+                false,
+                false,
+                0,
+                null,
+                now + 1
+        ));
+    }
+
+    private String buildMemorySessionKey(long userId, String sessionId) {
+        return userId + ":" + sessionId;
     }
 }

@@ -22,7 +22,10 @@ import java.util.regex.Pattern;
 
 public class MetricExtractor {
 
-    private static final String METRIC_LIST_PATH = "shukangbao/ai/metric/resources/metric_names.txt";
+    private static final String METRIC_JSON_PATH = "shukangbao/ai/metric/resources/metric_names.json";
+    private static final List<String> PROJECT_NAME_KEYS = List.of("项目名称", "检验项目", "指标名称", "项目", "名称");
+    private static final List<String> RESULT_KEYS = List.of("结果", "检测结果", "结果值", "数值", "值");
+    private static final List<String> UNIT_KEYS = List.of("单位", "结果单位", "检测单位");
     private static final String BLOOD_PRESSURE_NAME = "\u8840\u538b";
     private static final String SYSTOLIC_PRESSURE_NAME = "\u6536\u7f29\u538b";
     private static final String DIASTOLIC_PRESSURE_NAME = "\u8212\u5f20\u538b";
@@ -69,9 +72,9 @@ public class MetricExtractor {
             Object node = stack.pop();
             if (node instanceof JSONObject) {
                 JSONObject obj = (JSONObject) node;
+                results.addAll(extractMetricFromObject(index, obj));
                 for (String key : obj.keySet()) {
                     Object val = obj.get(key);
-                    logger.info("[MetricExtractor] key=" + key);
                     String matchedName = index.matchName(key);
                     if (matchedName != null) {
                         results.addAll(buildValuesFromPair(matchedName, val));
@@ -94,7 +97,27 @@ public class MetricExtractor {
         return results;
     }
 
+    private List<MetricValue> extractMetricFromObject(MetricNameIndex index, JSONObject obj) {
+        String rawMetricName = findStringValue(obj, PROJECT_NAME_KEYS);
+        String rawMetricResult = findStringValue(obj, RESULT_KEYS);
+        if (rawMetricName == null || rawMetricResult == null) {
+            return Collections.emptyList();
+        }
+
+        String metricName = index.matchName(rawMetricName);
+        if (metricName == null) {
+            return Collections.emptyList();
+        }
+
+        String metricUnit = findStringValue(obj, UNIT_KEYS);
+        return buildValuesFromPair(metricName, rawMetricResult, metricUnit);
+    }
+
     private List<MetricValue> buildValuesFromPair(String metricName, Object val) {
+        return buildValuesFromPair(metricName, val, null);
+    }
+
+    private List<MetricValue> buildValuesFromPair(String metricName, Object val, String explicitUnit) {
         if (val == null) {
             return Collections.emptyList();
         }
@@ -107,7 +130,7 @@ public class MetricExtractor {
             return buildBloodPressureValues(value);
         }
 
-        MetricValue mv = buildNumericMetricValue(metricName, value);
+        MetricValue mv = buildNumericMetricValue(metricName, value, explicitUnit);
         if (mv == null) {
             logger.info("[MetricExtractor] skip non-numeric metric: " + metricName + ", value=" + value);
             return Collections.emptyList();
@@ -158,15 +181,34 @@ public class MetricExtractor {
         }
     }
 
-    private MetricValue buildNumericMetricValue(String metricName, String rawValue) {
+    private MetricValue buildNumericMetricValue(String metricName, String rawValue, String explicitUnit) {
         Matcher matcher = NUMBER_PATTERN.matcher(rawValue);
         if (!matcher.find()) {
             return null;
         }
 
         String numericValue = matcher.group(1);
-        String unit = extractUnit(rawValue, matcher.end());
+        String unit = explicitUnit == null || explicitUnit.trim().isEmpty()
+                ? extractUnit(rawValue, matcher.end())
+                : explicitUnit.trim();
         return buildMetricValue(metricName, numericValue, unit);
+    }
+
+    private String findStringValue(JSONObject obj, List<String> candidates) {
+        for (String key : candidates) {
+            if (!obj.has(key)) {
+                continue;
+            }
+            Object value = obj.get(key);
+            if (value == null) {
+                continue;
+            }
+            String text = value.toString().trim();
+            if (!text.isEmpty() && !"null".equalsIgnoreCase(text)) {
+                return text;
+            }
+        }
+        return null;
     }
 
     private String extractUnit(String rawValue, int numberEndIndex) {
@@ -202,7 +244,7 @@ public class MetricExtractor {
             if (cachedIndex != null) {
                 return cachedIndex;
             }
-            cachedIndex = MetricNameIndex.load(METRIC_LIST_PATH);
+            cachedIndex = MetricNameIndex.load(METRIC_JSON_PATH);
             return cachedIndex;
         }
     }
@@ -232,9 +274,17 @@ public class MetricExtractor {
             return normalizedToName.get(key);
         }
 
-        static MetricNameIndex load(String path) {
-            String content = readAll(path);
-            if (content == null) {
+        static MetricNameIndex load(String... paths) {
+            String content = null;
+            String resolvedPath = null;
+            for (String path : paths) {
+                content = readAll(path);
+                if (content != null && !content.trim().isEmpty()) {
+                    resolvedPath = path;
+                    break;
+                }
+            }
+            if (content == null || resolvedPath == null) {
                 return new MetricNameIndex(Collections.emptyMap());
             }
 
@@ -244,7 +294,7 @@ public class MetricExtractor {
             }
 
             Set<String> names = new HashSet<>();
-            try (InputStream is = MetricExtractor.class.getClassLoader().getResourceAsStream(path)) {
+            try (InputStream is = MetricExtractor.class.getClassLoader().getResourceAsStream(resolvedPath)) {
                 if (is == null) {
                     return new MetricNameIndex(Collections.emptyMap());
                 }
@@ -292,7 +342,7 @@ public class MetricExtractor {
                 return;
             }
             if (val instanceof String) {
-                addName(map, (String) val);
+                addName(map, (String) val, (String) val);
                 return;
             }
             if (val instanceof JSONObject) {
@@ -302,7 +352,7 @@ public class MetricExtractor {
                     name = obj.optString("name", null);
                 }
                 if (name != null && !name.isEmpty()) {
-                    addName(map, name);
+                    addName(map, name, name);
                 }
                 if (obj.has("\u540c\u4e49\u8bcd")) {
                     Object syn = obj.get("\u540c\u4e49\u8bcd");
@@ -311,7 +361,7 @@ public class MetricExtractor {
                         for (int i = 0; i < arr.length(); i++) {
                             Object s = arr.get(i);
                             if (s instanceof String) {
-                                addName(map, (String) s);
+                                addName(map, (String) s, name);
                             }
                         }
                     }
@@ -323,7 +373,7 @@ public class MetricExtractor {
                         for (int i = 0; i < arr.length(); i++) {
                             Object s = arr.get(i);
                             if (s instanceof String) {
-                                addName(map, (String) s);
+                                addName(map, (String) s, name);
                             }
                         }
                     }
@@ -341,18 +391,18 @@ public class MetricExtractor {
         private static Map<String, String> buildIndex(Set<String> names) {
             Map<String, String> map = new HashMap<>();
             for (String name : names) {
-                addName(map, name);
+                addName(map, name, name);
             }
             return map;
         }
 
-        private static void addName(Map<String, String> map, String name) {
-            if (name == null) {
+        private static void addName(Map<String, String> map, String sourceName, String canonicalName) {
+            if (sourceName == null || canonicalName == null) {
                 return;
             }
-            String norm = normalize(name);
+            String norm = normalize(sourceName);
             if (!norm.isEmpty()) {
-                map.put(norm, name);
+                map.put(norm, canonicalName);
             }
         }
 

@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -61,6 +62,7 @@ import cn.andrew.digitalhealth.presentation.ui.theme.WarningOrange as ColorOrang
 import cn.andrew.digitalhealth.presentation.viewmodel.MemberViewModel
 import cn.andrew.digitalhealth.presentation.viewmodel.OrganViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cn.andrew.digitalhealth.presentation.ui.theme.TextMuted
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -211,8 +213,35 @@ fun HealthPortraitContent(
                     } else if (findingsForUI.isEmpty()) {
                         Spacer(modifier = Modifier.height(40.dp))
                         cn.andrew.digitalhealth.presentation.ui.archive.screen.EmptyStateIllustration()
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(text = "暂无数据展示", color = ColorGray, fontSize = 13.sp)
+                        Spacer(modifier = Modifier.height(5.dp))
+                        // 提示文字
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "请点击下方按钮",
+                                fontSize = 16.sp,
+                                color = TextMuted,
+                                fontWeight = FontWeight.Normal
+                            )
+
+                            Icon(
+                                imageVector = Icons.Default.CameraAlt,
+                                contentDescription = "相机",
+                                tint = TextMuted,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text(
+                            text = "上传体检单和病历，开启健康管理新模式",
+                            fontSize = 14.sp,
+                            color = TextMuted,
+                            fontWeight = FontWeight.Normal
+                        )
                     } else {
                         HealthSection(
                             title = "异常参考",

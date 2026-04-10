@@ -7,6 +7,7 @@ import cn.andrew.digitalhealth.data.local.entity.MetricPreferenceEntity
 import cn.andrew.digitalhealth.data.local.mapper.toEntities
 import cn.andrew.digitalhealth.data.local.mapper.toMetricItemDtos
 import cn.andrew.digitalhealth.data.mapper.toDomain
+import cn.andrew.digitalhealth.data.model.ManualMetricRequest
 import cn.andrew.digitalhealth.domain.entity.Metric
 import cn.andrew.digitalhealth.domain.entity.MetricPreferenceCategory
 import cn.andrew.digitalhealth.domain.entity.MetricPreferenceItem
@@ -43,6 +44,44 @@ class MetricRepository @Inject constructor(
             }
         } catch (_: Exception) {
             localDataSource.getByMember(memberId).toMetricItemDtos().map { it.toDomain() }
+        }
+    }
+
+    override suspend fun addManualMetric(
+        memberId: Long,
+        metricName: String,
+        metricValue: String,
+        metricUnit: String?
+    ) {
+        val response = remoteDataSource.addManualMetric(
+            ManualMetricRequest(
+                memberId = memberId,
+                metricName = metricName,
+                metricValue = metricValue,
+                metricUnit = metricUnit
+            )
+        )
+        if (response.code != 200) {
+            throw IllegalStateException(response.message ?: response.msg ?: "手动录入失败")
+        }
+    }
+
+    override suspend fun addManualBloodPressure(
+        memberId: Long,
+        systolicValue: String,
+        diastolicValue: String
+    ) {
+        val response = remoteDataSource.addManualMetric(
+            ManualMetricRequest(
+                memberId = memberId,
+                metricName = "血压",
+                metricUnit = "mmHg",
+                systolicValue = systolicValue,
+                diastolicValue = diastolicValue
+            )
+        )
+        if (response.code != 200) {
+            throw IllegalStateException(response.message ?: response.msg ?: "手动录入失败")
         }
     }
 

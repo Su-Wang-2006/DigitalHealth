@@ -44,4 +44,32 @@ data class ChatSessionSummary(
     val updatedAt: Long
 )
 
+data class ChatRemoteSessionItem(
+    val sessionId: String,
+    val title: String,
+    val lastMessage: String,
+    val createdAt: Long,
+    val updatedAt: Long
+)
+
+data class ChatRemoteMessageItem(
+    val id: String,
+    val text: String,
+    val isUser: Boolean,
+    val imageUrl: String? = null,
+    val isImage: Boolean = false,
+    val isVoice: Boolean = false,
+    val voiceDuration: Int = 0,
+    val voiceFilePath: String? = null,
+    val createdAt: Long
+)
+
+data class ChatSessionsPayload(
+    val sessions: List<ChatRemoteSessionItem> = emptyList()
+)
+
+data class ChatMessagesPayload(
+    val messages: List<ChatRemoteMessageItem> = emptyList()
+)
+
 

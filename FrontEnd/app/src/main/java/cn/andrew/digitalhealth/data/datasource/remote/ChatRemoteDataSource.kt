@@ -17,8 +17,11 @@ class ChatRemoteDataSource @Inject constructor(
     suspend fun sendTextMessage(sessionId: String, message: String): ChatBaseResponse<ChatReplyData> =
         apiService.sendChatText(ChatTextRequest(sessionId = sessionId, message = message))
 
-    suspend fun sendVoiceFile(sessionId: RequestBody, file: MultipartBody.Part): ChatVoiceResponse =
-        apiService.sendChatVoiceFile(sessionId, file)
+    suspend fun sendVoiceFile(
+        sessionId: RequestBody,
+        duration: RequestBody,
+        file: MultipartBody.Part
+    ): ChatVoiceResponse = apiService.sendChatVoiceFile(sessionId, duration, file)
 
     suspend fun sendPhoto(
         sessionId: RequestBody,

@@ -1,9 +1,9 @@
-﻿// AudioPlayer.kt
 package cn.andrew.digitalhealth.presentation.ui.chat.component
 
 import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
+import android.util.Patterns
 import cn.andrew.digitalhealth.core.logging.AppLogger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,12 +29,12 @@ class AudioPlayer {
     private var currentPlayingPath: String? = null
 
     fun play(
-        file: File,
+        source: String,
         onProgress: (Float) -> Unit = {},
         onComplete: () -> Unit = {},
         onError: (Exception) -> Unit = {}
     ) {
-        if (currentPlayingPath == file.absolutePath && _isPlaying.value) {
+        if (currentPlayingPath == source && _isPlaying.value) {
             stop()
             return
         }
@@ -43,25 +43,7 @@ class AudioPlayer {
 
         try {
             mediaPlayer = MediaPlayer().apply {
-                setDataSource(file.absolutePath)
-                prepare()
-
-                val duration = duration.toFloat()
-                progressHandler = Handler(Looper.getMainLooper())
-                progressRunnable = object : Runnable {
-                    override fun run() {
-                        try {
-                            if (isPlaying) {
-                                val progress = currentPosition / duration
-                                _currentProgress.value = progress
-                                onProgress(progress)
-                                progressHandler?.postDelayed(this, 100)
-                            }
-                        } catch (e: Exception) {
-                            // MediaPlayer 可能已经被释放
-                        }
-                    }
-                }
+                setDataSource(source)
 
                 setOnCompletionListener {
                     _isPlaying.value = false
@@ -77,15 +59,41 @@ class AudioPlayer {
                     true
                 }
 
-                start()
-                _isPlaying.value = true
-                currentPlayingPath = file.absolutePath
-                progressHandler?.post(progressRunnable!!)
+                setOnPreparedListener { player ->
+                    val durationValue = player.duration.toFloat().takeIf { it > 0f } ?: 1f
+                    progressHandler = Handler(Looper.getMainLooper())
+                    progressRunnable = object : Runnable {
+                        override fun run() {
+                            try {
+                                if (player.isPlaying) {
+                                    val progress = player.currentPosition / durationValue
+                                    _currentProgress.value = progress
+                                    onProgress(progress)
+                                    progressHandler?.postDelayed(this, 100)
+                                }
+                            } catch (_: Exception) {
+                            }
+                        }
+                    }
+
+                    player.start()
+                    _isPlaying.value = true
+                    currentPlayingPath = source
+                    progressHandler?.post(progressRunnable!!)
+                }
+
+                prepareAsync()
             }
         } catch (e: IOException) {
             AppLogger.e(TAG, "Failed to play audio", e)
             onError(e)
         }
+    }
+
+    fun canPlay(source: String?): Boolean {
+        if (source.isNullOrBlank()) return false
+        if (Patterns.WEB_URL.matcher(source).matches()) return true
+        return File(source).exists()
     }
 
     fun stop() {
@@ -112,9 +120,6 @@ class AudioPlayer {
         progressHandler = null
     }
 
-    /**
-     * 获取音频时长（秒）。
-     */
     fun getDuration(file: File): Int {
         return try {
             MediaPlayer().apply {
@@ -135,5 +140,3 @@ class AudioPlayer {
         stop()
     }
 }
-
-

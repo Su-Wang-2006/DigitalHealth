@@ -17,8 +17,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.ChildCare
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.EventNote
 import androidx.compose.material.icons.filled.MedicalServices
+import androidx.compose.material.icons.filled.Medication
+import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -271,16 +277,30 @@ fun ReportTypeGridDialog(onDismiss: () -> Unit, onSelect: (ReportType) -> Unit) 
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.BottomCenter
         ) {
-            Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)).clickable { onDismiss() })
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.3f))
+                    .clickable { onDismiss() }
+            )
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                    .clip(RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp))
                     .background(
                         Brush.verticalGradient(
-                            listOf(ThemeBlue, LightBlueBackgroundAlt, SurfaceCardSoft)
+                            listOf(
+                                Color(0xFFF5FAFF),
+                                Color(0xFFEAF4FF),
+                                Color(0xFFFFFFFF)
+                            )
                         )
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = Color.White.copy(alpha = 0.76f),
+                        shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)
                     )
                     .clickable(enabled = false) {}
                     .padding(bottom = 40.dp)
@@ -288,24 +308,39 @@ fun ReportTypeGridDialog(onDismiss: () -> Unit, onSelect: (ReportType) -> Unit) 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 20.dp)
-                        .height(80.dp)
+                        .padding(top = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(42.dp)
+                            .height(4.dp)
+                            .background(
+                                color = ThemeBlue.copy(alpha = 0.18f),
+                                shape = RoundedCornerShape(999.dp)
+                            )
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
                         text = "请选择报告类型",
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        modifier = Modifier.align(Alignment.CenterStart)
+                        color = TextPrimary,
+                        textAlign = TextAlign.Center
                     )
-                    Icon(
-                        imageVector = Icons.Default.MedicalServices,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.7f),
-                        modifier = Modifier
-                            .size(100.dp)
-                            .align(Alignment.CenterEnd)
-                            .offset(x = 10.dp, y = (-10).dp)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "选择后将按对应类型发起解析",
+                        fontSize = 13.sp,
+                        color = TextMuted,
+                        textAlign = TextAlign.Center
                     )
                 }
 
@@ -313,8 +348,13 @@ fun ReportTypeGridDialog(onDismiss: () -> Unit, onSelect: (ReportType) -> Unit) 
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(Color.White.copy(alpha = 0.3f))
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Color.White.copy(alpha = 0.8f))
+                        .border(
+                            width = 1.dp,
+                            color = ThemeBlue.copy(alpha = 0.08f),
+                            shape = RoundedCornerShape(28.dp)
+                        )
                         .padding(vertical = 24.dp)
                 ) {
                     val allTypes = ReportType.entries
@@ -323,7 +363,9 @@ fun ReportTypeGridDialog(onDismiss: () -> Unit, onSelect: (ReportType) -> Unit) 
 
                     for (row in 0 until rows) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 20.dp),
                             horizontalArrangement = Arrangement.SpaceAround
                         ) {
                             for (col in 0 until columns) {
@@ -344,6 +386,29 @@ fun ReportTypeGridDialog(onDismiss: () -> Unit, onSelect: (ReportType) -> Unit) 
 
 @Composable
 fun ReportGridItem(type: ReportType, onClick: (ReportType) -> Unit) {
+    val accentColor = remember(type) {
+        when (type) {
+            ReportType.OUTPATIENT -> Color(0xFF4B7BFF)
+            ReportType.PRESCRIPTION -> Color(0xFF3F8CFF)
+            ReportType.LAB -> Color(0xFF16A085)
+            ReportType.EXAMINATION -> Color(0xFFF39C12)
+            ReportType.DISCHARGE -> Color(0xFF7E57C2)
+            ReportType.PHYSICAL -> Color(0xFF26A69A)
+            ReportType.CHILD_CARE -> Color(0xFFFF8A65)
+        }
+    }
+    val icon = remember(type) {
+        when (type) {
+            ReportType.OUTPATIENT -> Icons.Default.EventNote
+            ReportType.PRESCRIPTION -> Icons.Default.Medication
+            ReportType.LAB -> Icons.Default.Science
+            ReportType.EXAMINATION -> Icons.Default.MonitorHeart
+            ReportType.DISCHARGE -> Icons.Default.Description
+            ReportType.PHYSICAL -> Icons.Default.MedicalServices
+            ReportType.CHILD_CARE -> Icons.Default.ChildCare
+        }
+    }
+
     Column(
         modifier = Modifier
             .width(80.dp)
@@ -357,15 +422,24 @@ fun ReportGridItem(type: ReportType, onClick: (ReportType) -> Unit) {
             modifier = Modifier.size(64.dp),
             shape = CircleShape,
             color = Color.White,
-            shadowElevation = 0.dp
+            shadowElevation = 6.dp,
+            tonalElevation = 0.dp
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Default.MedicalServices,
-                    contentDescription = null,
-                    tint = ThemeBlue,
-                    modifier = Modifier.size(28.dp)
-                )
+                Surface(
+                    modifier = Modifier.size(42.dp),
+                    shape = CircleShape,
+                    color = accentColor.copy(alpha = 0.14f)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
@@ -373,7 +447,8 @@ fun ReportGridItem(type: ReportType, onClick: (ReportType) -> Unit) {
             text = type.displayName,
             fontSize = 13.sp,
             color = TextPrimary,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            fontWeight = FontWeight.Medium
         )
     }
 }

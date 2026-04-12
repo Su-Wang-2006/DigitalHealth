@@ -102,7 +102,14 @@ class AudioRecorder(private val context: Context) {
         audioRecord = null
 
         // 等待录制线程结束
-        recordingThread?.join(1000)
+        try {
+            recordingThread?.join()
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            AppLogger.e(TAG, "Interrupted while waiting for recording thread", e)
+        } finally {
+            recordingThread = null
+        }
 
         return outputFile
     }

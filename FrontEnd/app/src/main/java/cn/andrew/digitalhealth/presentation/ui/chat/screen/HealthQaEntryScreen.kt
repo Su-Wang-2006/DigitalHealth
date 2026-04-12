@@ -1,8 +1,10 @@
-package cn.andrew.digitalhealth.presentation.ui.chat.screen
+﻿package cn.andrew.digitalhealth.presentation.ui.chat.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -47,7 +49,7 @@ fun HealthQAContent(navController: NavController) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 5.dp),
+                .padding(top = 14.dp),
             shape = RoundedCornerShape(32.dp),
             color = SurfaceCard,
             shadowElevation = 10.dp
@@ -65,13 +67,12 @@ fun HealthQAContent(navController: NavController) {
                     )
                     .padding(horizontal = 24.dp, vertical = 28.dp)
             ) {
-
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "医疗实时问答",
+                        text = "健康问答",
                         fontSize = 24.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = TextPrimary
@@ -80,14 +81,17 @@ fun HealthQAContent(navController: NavController) {
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        text = "您的专属智能助手",
+                        text = "支持健康咨询、上传图片与语音提问",
                         fontSize = 14.sp,
                         color = TextSecondary,
                         textAlign = TextAlign.Center
                     )
 
-                    Spacer(modifier = Modifier.height(26.dp))
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    AIEntryIllustration()
+
+                    Spacer(modifier = Modifier.height(24.dp))
 
                     Button(
                         onClick = { navController.navigate("chat") },
@@ -101,14 +105,62 @@ fun HealthQAContent(navController: NavController) {
                         )
                     ) {
                         Text(
-                            text = "进入问答",
+                            text = "开始健康问答",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
-                        Spacer(modifier = Modifier.size(8.dp))
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AIEntryIllustration() {
+    Box(
+        modifier = Modifier.size(124.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(124.dp)
+                .background(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            BrandBlueSoft.copy(alpha = 0.20f),
+                            Color.Transparent
+                        )
+                    ),
+                    shape = CircleShape
+                )
+        )
+
+        Box(
+            modifier = Modifier
+                .size(94.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color.White,
+                            Color(0xFFF0F6FF)
+                        )
+                    )
+                )
+                .border(
+                    width = 1.dp,
+                    color = Color.White.copy(alpha = 0.92f),
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.AutoAwesome,
+                contentDescription = null,
+                tint = ThemeBlueStrong,
+                modifier = Modifier.size(46.dp)
+            )
         }
     }
 }

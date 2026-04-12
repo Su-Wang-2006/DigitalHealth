@@ -2,11 +2,6 @@ package shukangbao.ai.chat;
 
 import org.json.JSONObject;
 import org.springframework.stereotype.Service;
-import shukangbao.ai.common.ReportType;
-import shukangbao.ai.common.Utils;
-import shukangbao.ai.ocr.ConfigManager;
-import shukangbao.ai.ocr.LocalImageOCRProcessor;
-import shukangbao.ai.ocr.ReportProcessor;
 import shukangbao.ai.rag.VectorRAG;
 
 import java.io.File;
@@ -20,7 +15,7 @@ public class ChatService {
 
     private static final Logger LOGGER = Logger.getLogger(ChatService.class.getName());
     private static final int HISTORY_RESTORE_LIMIT = 20;
-    private static final String PHOTO_ANALYSIS_PROMPT = "请帮我分析这份报告";
+    private static final String PHOTO_ANALYSIS_PROMPT = "请基于这张图片的OCR识别结果回答用户问题";
 
     private final ChatPersistenceStore chatPersistenceStore;
 
@@ -58,42 +53,17 @@ public class ChatService {
     public String photoChat(long userId, String sessionId, String imagePath, String reportType, String imageUrl) {
         LOGGER.info("[Chat] photo chat, session=" + sessionId);
 
-        String ocrText;
-        try {
-            LocalImageOCRProcessor ocrProcessor = new LocalImageOCRProcessor();
-            ocrText = ocrProcessor.processLocalFile(imagePath);
-            if (ocrText == null || ocrText.trim().isEmpty()) {
-                return "[异常] OCR 结果为空";
-            }
-        } catch (Exception e) {
-            return "[异常] OCR 失败: " + e.getMessage();
-        }
-
-        String structuredJson;
-        try {
-            String templateContent = ConfigManager.TEMPLATES.getOrDefault(
-                    reportType,
-                    ConfigManager.TEMPLATES.get(ReportType.DEFAULT_REPORT_TYPE)
-            );
-
-            ReportProcessor processor = new ReportProcessor(
-                    ConfigManager.KIMI_MODEL,
-                    ConfigManager.KIMI_API_URL,
-                    ConfigManager.KIMI_API_KEY,
-                    Utils.HTTP_CLIENT,
-                    LOGGER,
-                    new JSONObject(templateContent)
-            );
-
-            JSONObject input = new JSONObject().put("markdown", ocrText);
-            structuredJson = processor.process(input, "chat_photo_upload");
-        } catch (Exception e) {
-            return "[异常] 报告解析失败: " + e.getMessage();
+        String ocrText = OcrService.recognize(new File(imagePath));
+        if (ocrText == null || ocrText.trim().isEmpty()) {
+            return "[异常] OCR 结果为空";
         }
 
         KimiChatClient client = ChatSession.getOrCreate(buildMemorySessionKey(userId, sessionId));
         hydrateClientIfNeeded(userId, sessionId, client);
-        client.injectContext("user", "这是一份结构化后的医疗报告，请基于它回答：\n" + structuredJson);
+        client.injectContext(
+                "user",
+                "这是图片经过 OCR 后得到的文本，请基于这些识别内容回答，不要假设图片里没有出现的信息：\n" + ocrText
+        );
         String reply = client.sendChat(PHOTO_ANALYSIS_PROMPT);
 
         long now = Instant.now().toEpochMilli();
@@ -125,6 +95,54 @@ public class ChatService {
     public String voiceChat(long userId, String sessionId, String transcript) {
         LOGGER.info("[Chat] voice chat, session=" + sessionId);
         return textChat(userId, sessionId, transcript);
+    }
+
+    public String voiceFileChat(long userId, String sessionId, String transcript, String audioUrl, int duration) {
+        LOGGER.info("[Chat] voice file chat, session=" + sessionId);
+
+        KimiChatClient client = ChatSession.getOrCreate(buildMemorySessionKey(userId, sessionId));
+        hydrateClientIfNeeded(userId, sessionId, client);
+
+        if (ChatSession.hasRAG()) {
+            try {
+                VectorRAG rag = ChatSession.getRAGProvider();
+                JSONObject ragResult = rag.ask(transcript);
+                String ragContent = ragResult.optString("data", "");
+                if (!ragContent.isEmpty()) {
+                    String ragContext = "æµ ãƒ¤ç¬…é„îˆœç…¡ç’‡å——ç°±é™î„€æ´–é¨å‹­æµ‰éå†²å”´ç€¹ç™¸ç´ç’‡é£Žç²¨éšå ç• é¥ç‚µç“Ÿé¢ã„¦åŸ›é—‚î‡€î•½é”›æ­•n" + ragContent;
+                    client.injectContext("system", ragContext);
+                    LOGGER.info("[Chat] injected RAG context");
+                }
+            } catch (Exception e) {
+                LOGGER.warning("[Chat] RAG failed: " + e.getMessage());
+            }
+        }
+
+        String reply = client.sendChat(transcript);
+        long now = Instant.now().toEpochMilli();
+        chatPersistenceStore.saveMessage(userId, sessionId, new ChatHistoryMessageItem(
+                UUID.randomUUID().toString(),
+                transcript,
+                true,
+                null,
+                false,
+                true,
+                Math.max(duration, 0),
+                audioUrl,
+                now
+        ));
+        chatPersistenceStore.saveMessage(userId, sessionId, new ChatHistoryMessageItem(
+                UUID.randomUUID().toString(),
+                reply,
+                false,
+                null,
+                false,
+                false,
+                0,
+                null,
+                now + 1
+        ));
+        return reply;
     }
 
     public String recognizeSpeech(File audioFile) {

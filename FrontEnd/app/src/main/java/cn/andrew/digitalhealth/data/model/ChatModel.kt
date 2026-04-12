@@ -1,5 +1,7 @@
 ﻿package cn.andrew.digitalhealth.data.model
 
+import com.google.gson.annotations.SerializedName
+
 data class ChatTextRequest(
     val sessionId: String,
     val message: String
@@ -33,7 +35,8 @@ data class ChatVoiceData(
     val sessionId: String,
     val transcript: String?,
     val reply: String,
-    val duration: Int?
+    val duration: Int?,
+    val audioUrl: String?
 )
 
 data class ChatSessionSummary(
@@ -55,9 +58,12 @@ data class ChatRemoteSessionItem(
 data class ChatRemoteMessageItem(
     val id: String,
     val text: String,
+    @SerializedName(value = "isUser", alternate = ["user"])
     val isUser: Boolean,
     val imageUrl: String? = null,
+    @SerializedName(value = "isImage", alternate = ["image"])
     val isImage: Boolean = false,
+    @SerializedName(value = "isVoice", alternate = ["voice"])
     val isVoice: Boolean = false,
     val voiceDuration: Int = 0,
     val voiceFilePath: String? = null,
@@ -71,5 +77,3 @@ data class ChatSessionsPayload(
 data class ChatMessagesPayload(
     val messages: List<ChatRemoteMessageItem> = emptyList()
 )
-
-

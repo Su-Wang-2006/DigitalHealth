@@ -1,4 +1,4 @@
-package cn.andrew.digitalhealth.presentation.ui.auth.screen
+﻿package cn.andrew.digitalhealth.presentation.ui.auth.screen
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -96,6 +97,9 @@ fun LoginScreen(
         cardTitle = "账号密码登录",
         footerText = "还没有账号？",
         footerAction = "立即注册",
+        footerBelowPrimary = true,
+        headerTopSpacing = 26.dp,
+        centerCardTitle = true,
         onFooterClick = onGoToRegister,
         errorMessage = uiState.errorMessage,
         onDismissError = authViewModel::clearError,
@@ -107,22 +111,7 @@ fun LoginScreen(
             )
         },
         secondaryRow = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("忘记密码", color = TextSecondary, fontSize = 13.sp)
-                Spacer(modifier = Modifier.width(10.dp))
-                Box(
-                    modifier = Modifier
-                        .size(4.dp)
-                        .clip(CircleShape)
-                        .background(TextSecondary.copy(alpha = 0.4f))
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text("使用手机号快速登录", color = TextSecondary, fontSize = 13.sp)
-            }
+            Spacer(modifier = Modifier.height(0.dp))
         }
     ) {
         AuthInputItem(
@@ -169,39 +158,20 @@ fun RegisterScreen(
         cardTitle = "手机号注册",
         footerText = "已经有账号？",
         footerAction = "返回登录",
+        footerBelowPrimary = true,
+        centerCardTitle = true,
         onFooterClick = onBack,
         errorMessage = uiState.errorMessage,
         onDismissError = authViewModel::clearError,
         primaryButton = {
             AuthPrimaryButton(
-                text = if (uiState.isLoading) "注册中..." else "同意并继续",
+                text = if (uiState.isLoading) "注册中..." else "注册",
                 loading = uiState.isLoading,
                 onClick = authViewModel::performRegister
             )
         },
         secondaryRow = {
-            Surface(
-                color = SurfaceInfoSoft,
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Security,
-                        contentDescription = null,
-                        tint = BrandBlue,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "继续即表示你同意基础使用协议与隐私说明",
-                        color = TextQuaternary,
-                        fontSize = 12.sp
-                    )
-                }
-            }
+            Spacer(modifier = Modifier.height(0.dp))
         }
     ) {
         AuthInputItem(
@@ -244,6 +214,9 @@ private fun AuthScaffold(
     cardTitle: String,
     footerText: String,
     footerAction: String,
+    footerBelowPrimary: Boolean = false,
+    headerTopSpacing: Dp = 0.dp,
+    centerCardTitle: Boolean = false,
     onFooterClick: () -> Unit,
     errorMessage: String?,
     onDismissError: () -> Unit,
@@ -276,15 +249,17 @@ private fun AuthScaffold(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp, vertical = 18.dp)
+                .padding(horizontal = 22.dp, vertical = 20.dp)
         ) {
+            Spacer(modifier = Modifier.height(headerTopSpacing))
+
             AuthHero(
                 eyebrow = eyebrow,
                 title = title,
                 subtitle = subtitle
             )
 
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -302,16 +277,10 @@ private fun AuthScaffold(
                         text = cardTitle,
                         color = TextPrimary,
                         fontSize = 22.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = if (centerCardTitle) Modifier.fillMaxWidth() else Modifier,
+                        textAlign = if (centerCardTitle) androidx.compose.ui.text.style.TextAlign.Center else null
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "为保护你的健康数据，认证后才可继续访问。",
-                        color = TextSecondary,
-                        fontSize = 13.sp,
-                        lineHeight = 20.sp
-                    )
-
                     Spacer(modifier = Modifier.height(24.dp))
 
                     formContent()
@@ -320,38 +289,65 @@ private fun AuthScaffold(
 
                     primaryButton()
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    if (footerBelowPrimary) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = footerText,
+                                color = TextSecondary,
+                                fontSize = 14.sp
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = footerAction,
+                                color = BrandBlue,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { onFooterClick() }
+                            )
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        secondaryRow()
+                    }
+            }
+            }
 
-                    secondaryRow()
+            if (!footerBelowPrimary) {
+                Spacer(modifier = Modifier.height(18.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = footerText,
+                        color = TextSecondary,
+                        fontSize = 14.sp
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = footerAction,
+                        color = BrandBlue,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { onFooterClick() }
+                    )
                 }
+
+                Spacer(modifier = Modifier.height(20.dp))
             }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = footerText,
-                    color = TextSecondary,
-                    fontSize = 14.sp
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = footerAction,
-                    color = BrandBlue,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { onFooterClick() }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 }
@@ -367,30 +363,34 @@ private fun AuthHero(
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 8.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = Color.White.copy(alpha = 0.7f),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.9f))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = eyebrow,
-                color = BrandBlue,
-                fontSize = 11.sp,
-                letterSpacing = 1.5.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                text = title,
+                color = TextPrimary,
+                fontSize = 34.sp,
+                lineHeight = 40.sp,
+                fontWeight = FontWeight.ExtraBold
             )
+
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = Color.White.copy(alpha = 0.7f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.9f))
+            ) {
+                Text(
+                    text = eyebrow,
+                    color = BrandBlue,
+                    fontSize = 11.sp,
+                    letterSpacing = 1.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                )
+            }
         }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        Text(
-            text = title,
-            color = TextPrimary,
-            fontSize = 34.sp,
-            lineHeight = 40.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
 
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -405,41 +405,7 @@ private fun AuthHero(
 
 @Composable
 private fun AuthBackgroundArtwork() {
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    BrandBlueSoft.copy(alpha = 0.30f),
-                    Color.Transparent
-                )
-            ),
-            radius = size.width * 0.55f,
-            center = Offset(size.width * 0.12f, size.height * 0.10f)
-        )
-
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color(0xFF96D8FF).copy(alpha = 0.24f),
-                    Color.Transparent
-                )
-            ),
-            radius = size.width * 0.60f,
-            center = Offset(size.width * 0.95f, size.height * 0.22f)
-        )
-
-        drawCircle(
-            color = Color.White.copy(alpha = 0.65f),
-            radius = 24.dp.toPx(),
-            center = Offset(size.width * 0.82f, size.height * 0.15f)
-        )
-
-        drawCircle(
-            color = Color.White.copy(alpha = 0.40f),
-            radius = 10.dp.toPx(),
-            center = Offset(size.width * 0.16f, size.height * 0.30f)
-        )
-    }
+    Canvas(modifier = Modifier.fillMaxSize()) {}
 }
 
 @Composable

@@ -115,6 +115,7 @@ public class ChatController {
     @PostMapping("/voice/file")
     public ResponseEntity<?> voiceFileChat(
             @RequestParam("sessionId") String sessionId,
+            @RequestParam(value = "duration", defaultValue = "0") int duration,
             @RequestParam("file") MultipartFile audioFile,
             HttpServletRequest request) {
 
@@ -127,19 +128,27 @@ public class ChatController {
             Path dir = ensureDir(AUDIO_DIR);
             String fileName = buildFileName(audioFile.getOriginalFilename());
             Path path = saveFile(audioFile, dir, fileName);
+            String audioUrl = "/chat-files/" + AUDIO_DIR + "/" + fileName;
 
             String transcript = chatService.recognizeSpeech(path.toFile());
             if (isEmpty(transcript)) {
                 return okError("speech recognition failed");
             }
 
-            String reply = chatService.textChat(requireCurrentUserId(request), sessionId, transcript);
+            String reply = chatService.voiceFileChat(
+                    requireCurrentUserId(request),
+                    sessionId,
+                    transcript,
+                    audioUrl,
+                    duration
+            );
 
             return ok(Map.of(
                     "sessionId", sessionId,
                     "transcript", transcript,
                     "reply", reply,
-                    "duration", 0
+                    "duration", Math.max(duration, 0),
+                    "audioUrl", audioUrl
             ));
         } catch (Exception e) {
             return error("voiceFileChat", "voice file processing failed", e);

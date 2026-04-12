@@ -88,6 +88,7 @@ public class KnowledgeLoader {
         int start = 0;
 
         while (start < text.length()) {
+            int previousStart = start;
             int end = Math.min(start + CHUNK_SIZE, text.length());
             if (end < text.length()) {
                 int lastPeriod = text.lastIndexOf("。", end);
@@ -97,14 +98,18 @@ public class KnowledgeLoader {
             }
 
             chunks.add(text.substring(start, end));
-            start = Math.max(0, end - CHUNK_OVERLAP);
+            if (end >= text.length()) {
+                break;
+            }
+
+            start = Math.max(previousStart + 1, end - CHUNK_OVERLAP);
         }
 
         return chunks;
     }
 
     public static void main(String[] args) {
-        String knowledgePath = "src/shukangbao/ai/rag/knowledge";
+        String knowledgePath = "src/main/java/shukangbao/ai/rag/knowledge";
         List<Document> docs = loadFromDirectory(knowledgePath);
 
         LOGGER.info("--- 示例文档 ---");

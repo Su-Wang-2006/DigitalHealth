@@ -1,4 +1,4 @@
-package cn.andrew.digitalhealth.presentation.viewmodel
+﻿package cn.andrew.digitalhealth.presentation.viewmodel
 
 import android.content.Context
 import android.net.Uri
@@ -168,14 +168,11 @@ class ChatViewModel @Inject constructor(
                 val payload = FileUploadHelper.fileToPayload(audioFile, "file", "audio/m4a")
                     ?: throw IllegalStateException("语音文件读取失败")
                 val response = sendChatVoiceFileUseCase(
-                    ChatVoiceFileCommand(sessionId = currentSessionId, file = payload)
+                    ChatVoiceFileCommand(sessionId = currentSessionId, duration = duration, file = payload)
                 )
 
                 if (response.code == 200 && !response.reply.isNullOrBlank()) {
                     val transcript = response.transcript ?: "语音识别失败"
-                    val transcriptMessage = ChatMessage(text = "\"$transcript\"", isUser = true)
-                    messages.add(transcriptMessage)
-                    saveChatMessageUseCase(currentSessionId, transcriptMessage.toDomain())
 
                     val replyMessage = ChatMessage(text = response.reply, isUser = false)
                     messages.add(replyMessage)
@@ -201,11 +198,12 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    fun sendImageMessage(context: Context, uri: Uri, reportType: String = "检验报告") {
+    fun sendImageMessage(context: Context, uri: Uri, reportType: String = "图片") {
+        val localImageFile = FileUploadHelper.copyUriToCacheFile(context, uri)
         val userImageMessage = ChatMessage(
             text = "[$reportType]",
             isUser = true,
-            imageUrl = uri.toString(),
+            imageUrl = localImageFile?.absolutePath ?: uri.toString(),
             isImage = true
         )
         messages.add(userImageMessage)
@@ -229,9 +227,6 @@ class ChatViewModel @Inject constructor(
                 )
 
                 if (response.code == 200 && !response.reply.isNullOrBlank()) {
-                    response.imageUrl?.let {
-                        updateMessage(userImageMessage, "[$reportType]", buildFullImageUrl(it))
-                    }
                     val replyMessage = ChatMessage(text = response.reply, isUser = false)
                     messages.add(replyMessage)
                     saveChatMessageUseCase(currentSessionId, replyMessage.toDomain())
@@ -254,11 +249,14 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    private fun buildFullImageUrl(serverImageUrl: String): String {
+    private fun buildFullImageUrl(serverImageUrl: String): String = buildFullMediaUrl(serverImageUrl)
+
+    private fun buildFullMediaUrl(serverPath: String): String {
         return when {
-            serverImageUrl.startsWith("http://") || serverImageUrl.startsWith("https://") -> serverImageUrl
-            serverImageUrl.startsWith("/") -> baseUrl + serverImageUrl
-            else -> "$baseUrl/$serverImageUrl"
+            serverPath.startsWith("http://") || serverPath.startsWith("https://") -> serverPath
+            File(serverPath).isAbsolute -> serverPath
+            serverPath.startsWith("/") -> baseUrl + serverPath
+            else -> "$baseUrl/$serverPath"
         }
     }
 
@@ -273,9 +271,8 @@ class ChatViewModel @Inject constructor(
     }
 
     fun playVoiceMessage(message: ChatMessage) {
-        val filePath = message.voiceFilePath ?: return
-        val file = File(filePath)
-        if (!file.exists()) return
+        val source = buildFullMediaUrl(message.voiceFilePath ?: return)
+        if (!audioPlayer.canPlay(source)) return
 
         if (_playingMessageId.value == message.id) {
             audioPlayer.stop()
@@ -290,7 +287,7 @@ class ChatViewModel @Inject constructor(
         updateMessagePlayingState(message.id, true, 0f)
 
         audioPlayer.play(
-            file = file,
+            source = source,
             onProgress = { progress -> updateMessagePlayingState(message.id, true, progress) },
             onComplete = {
                 updateMessagePlayingState(message.id, false, 0f)
@@ -312,7 +309,9 @@ class ChatViewModel @Inject constructor(
 
     fun clearVoiceFiles() {
         messages.filter { it.isVoice && it.voiceFilePath != null }.forEach { message ->
-            message.voiceFilePath?.let { File(it).delete() }
+            message.voiceFilePath
+                ?.takeIf { File(it).isAbsolute }
+                ?.let { File(it).delete() }
         }
     }
 

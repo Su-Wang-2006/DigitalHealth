@@ -87,6 +87,7 @@ interface ApiService {
     @POST("/api/chat/voice/file")
     suspend fun sendChatVoiceFile(
         @Part("sessionId") sessionId: RequestBody,
+        @Part("duration") duration: RequestBody,
         @Part file: MultipartBody.Part
     ): ChatVoiceResponse
 

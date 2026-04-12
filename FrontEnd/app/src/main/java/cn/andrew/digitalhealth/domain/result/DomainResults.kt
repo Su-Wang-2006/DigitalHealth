@@ -43,5 +43,6 @@ data class ChatVoiceResult(
     val sessionId: String?,
     val transcript: String?,
     val reply: String?,
-    val duration: Int?
+    val duration: Int?,
+    val audioUrl: String?
 )

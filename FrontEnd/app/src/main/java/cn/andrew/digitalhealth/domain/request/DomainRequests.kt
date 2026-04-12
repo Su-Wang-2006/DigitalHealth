@@ -28,6 +28,7 @@ data class ChatTextCommand(
 
 data class ChatVoiceFileCommand(
     val sessionId: String,
+    val duration: Int,
     val file: FilePayload
 )
 

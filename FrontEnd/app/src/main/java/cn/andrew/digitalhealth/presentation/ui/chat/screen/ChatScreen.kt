@@ -1,8 +1,10 @@
 ﻿package cn.andrew.digitalhealth.presentation.ui.chat.screen
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Environment
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -13,11 +15,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -40,8 +44,13 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -73,10 +83,14 @@ import cn.andrew.digitalhealth.presentation.ui.chat.component.AudioRecorder
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.random.Random
 
 // =======================
@@ -126,6 +140,7 @@ fun ChatScreen(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val shouldLockTimeline = isImeVisible || showAttachmentSheet
+    var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
 
     var isVoiceMode by remember { mutableStateOf(false) }
     var isRecording by remember { mutableStateOf(false) }
@@ -141,8 +156,7 @@ fun ChatScreen(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
         if (!isGranted) {
-            Toast.makeText(context, "需要录音权限才能使用语音功能", Toast.LENGTH_SHORT).show()
-        }
+                    }
     }
 
     var selectedImageUrl by remember { mutableStateOf<String?>(null) }
@@ -153,6 +167,37 @@ fun ChatScreen(
     ) { uri: Uri? ->
         if (uri != null) {
             viewModel.sendImageMessage(context, uri)
+        }
+    }
+
+    val filePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            viewModel.sendImageMessage(context, uri)
+        }
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        if (success) {
+            tempCameraUri?.let { viewModel.sendImageMessage(context, it) }
+        }
+        tempCameraUri = null
+    }
+
+    LaunchedEffect(isRecording, isVoiceCancelling, recordingDuration) {
+        if (isRecording && recordingDuration >= 600) {
+            isRecording = false
+            if (isVoiceCancelling) {
+                audioRecorder.cancelRecording()
+                            } else {
+                val file = audioRecorder.stopRecording()
+                if (file != null && file.exists()) {
+                    viewModel.sendVoiceMessage(context, file, 60)
+                                    }
+            }
         }
     }
 
@@ -239,8 +284,7 @@ fun ChatScreen(
                                     isRecording = true
                                     isVoiceCancelling = false
                                 } else {
-                                    Toast.makeText(context, "录音启动失败", Toast.LENGTH_SHORT).show()
-                                }
+                                                                    }
                             }
                         },
                         onRecordMove = { shouldCancel -> isVoiceCancelling = shouldCancel },
@@ -248,8 +292,7 @@ fun ChatScreen(
                             isRecording = false
                             if (isCancelled) {
                                 audioRecorder.cancelRecording()
-                                Toast.makeText(context, "已取消发送", Toast.LENGTH_SHORT).show()
-                            } else {
+                                                            } else {
                                 val file = audioRecorder.stopRecording()
                                 if (file != null && file.exists()) {
                                     viewModel.sendVoiceMessage(context, file, recordingDuration / 10)
@@ -352,7 +395,7 @@ fun ChatScreen(
         }
 
         // 悬浮录音面板
-        BottomVoiceRecordPanel(
+        ModernBottomVoiceRecordPanel(
             isRecording = isRecording,
             isCancelling = isVoiceCancelling,
             volume = realTimeVolume,
@@ -369,13 +412,19 @@ fun ChatScreen(
                 dragHandle = { BottomSheetDefaults.DragHandle() }
             ) {
                 AttachmentMenuPanel(
-                    onImageClick = {
+                    onCameraClick = {
+                        showAttachmentSheet = false
+                        val uri = createChatImageUri(context)
+                        tempCameraUri = uri
+                        cameraLauncher.launch(uri)
+                    },
+                    onAlbumClick = {
                         showAttachmentSheet = false
                         imagePickerLauncher.launch("image/*")
                     },
                     onFileClick = {
                         showAttachmentSheet = false
-                        Toast.makeText(context, "暂不支持文件上传", Toast.LENGTH_SHORT).show()
+                        filePickerLauncher.launch(arrayOf("image/*"))
                     }
                 )
             }
@@ -385,6 +434,181 @@ fun ChatScreen(
             FullScreenImageViewer(
                 imageUrl = selectedImageUrl!!,
                 onDismiss = { showImageViewer = false }
+            )
+        }
+    }
+}
+
+@Composable
+fun ModernBottomVoiceRecordPanel(
+    isRecording: Boolean,
+    isCancelling: Boolean,
+    volume: Float,
+    duration: Int,
+    modifier: Modifier = Modifier
+) {
+    AnimatedVisibility(
+        visible = isRecording,
+        enter = fadeIn(tween(220)) + scaleIn(
+            initialScale = 0.94f,
+            animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
+        ),
+        exit = fadeOut(tween(180)) + scaleOut(
+            targetScale = 0.96f,
+            animationSpec = tween(durationMillis = 180, easing = FastOutLinearInEasing)
+        ),
+        modifier = modifier.fillMaxSize()
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.08f))
+                .navigationBarsPadding(),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                color = Color.White.copy(alpha = 0.97f),
+                shape = RoundedCornerShape(30.dp),
+                shadowElevation = 22.dp
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isCancelling) {
+                            voiceRed.copy(alpha = 0.12f)
+                        } else {
+                            primaryBlue.copy(alpha = 0.10f)
+                        }
+                    ) {
+                        Icon(
+                            imageVector = if (isCancelling) Icons.Rounded.Close else Icons.Rounded.Mic,
+                            contentDescription = null,
+                            tint = if (isCancelling) voiceRed else primaryBlue,
+                            modifier = Modifier
+                                .size(56.dp)
+                                .padding(14.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Text(
+                        text = if (isCancelling) "松开取消发送" else "正在录音",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isCancelling) voiceRed else TextPrimary
+                    )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Text(
+                        text = String.format("%02d:%02d", duration / 60, duration % 60),
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isCancelling) voiceRed else primaryBlue
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    ModernRealAudioWaveform(
+                        isRecording = isRecording,
+                        isCancelling = isCancelling,
+                        volume = volume
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (isCancelling) {
+                            voiceRed.copy(alpha = 0.10f)
+                        } else {
+                            surfaceGray.copy(alpha = 0.92f)
+                        }
+                    ) {
+                        Text(
+                            text = if (isCancelling) "松手后取消，不会发送" else "上滑取消，松手发送",
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            fontSize = 13.sp,
+                            color = if (isCancelling) voiceRed else TextSecondary,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ModernRealAudioWaveform(
+    isRecording: Boolean,
+    isCancelling: Boolean,
+    volume: Float
+) {
+    val barCount = 18
+    val maxBarHeight = 40f
+    val minBarHeight = 8f
+    val effectiveVolume = volume.coerceIn(0f, 1f)
+    var waveSeed by remember(isRecording) { mutableIntStateOf(0) }
+
+    LaunchedEffect(isRecording, effectiveVolume, isCancelling) {
+        if (isRecording) {
+            while (true) {
+                delay(if (isCancelling) 180L else 130L)
+                waveSeed++
+            }
+        }
+    }
+
+    val barHeights = remember(effectiveVolume, isCancelling, waveSeed) {
+        List(barCount) { index ->
+            val randomBase = Random(waveSeed * 31 + index * 17).nextFloat()
+            val randomizedHeight = 0.25f + randomBase * 0.95f
+            val dynamicBoost = 0.35f + (effectiveVolume * 0.65f)
+            val targetHeight = minBarHeight + (maxBarHeight - minBarHeight) * randomizedHeight * dynamicBoost
+            if (isCancelling) {
+                (minBarHeight + (maxBarHeight - minBarHeight) * randomizedHeight * 0.55f).coerceIn(minBarHeight, maxBarHeight)
+            } else {
+                targetHeight.coerceIn(minBarHeight, maxBarHeight)
+            }
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(62.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        barHeights.forEach { targetHeight ->
+            val animatedHeight by animateFloatAsState(
+                targetValue = if (isRecording) targetHeight else minBarHeight,
+                animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+                label = "modern_waveform_anim"
+            )
+
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 3.dp)
+                    .width(6.dp)
+                    .height(animatedHeight.dp)
+                    .clip(CircleShape)
+                    .background(
+                        when {
+                            isCancelling -> voiceRed.copy(alpha = 0.55f)
+                            volume > 0.75f -> voiceRed
+                            volume > 0.35f -> primaryBlue
+                            else -> primaryBlue.copy(alpha = 0.45f)
+                        }
+                    )
             )
         }
     }
@@ -410,9 +634,16 @@ fun FullScreenImageViewer(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.95f))
-                .clickable { onDismiss() }
         ) {
-            // 关闭按钮
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { onDismiss() }
+            )
+
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier
@@ -420,37 +651,46 @@ fun FullScreenImageViewer(
                     .padding(16.dp)
                     .statusBarsPadding()
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = "关闭",
-                    tint = Color.White,
-                    modifier = Modifier.size(28.dp)
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = Color.White.copy(alpha = 0.12f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "关闭",
+                        tint = Color.White,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .padding(8.dp)
+                    )
+                }
             }
 
-            // 原图显示
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(imageUrl)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = "查看原图",
+            Surface(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 8.dp, vertical = 80.dp),
-                contentScale = ContentScale.Fit
-            )
-
-            // 底部提示
-            Text(
-                text = "点击任意位置关闭",
-                color = Color.White.copy(alpha = 0.6f),
-                fontSize = 14.sp,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 32.dp)
-                    .navigationBarsPadding()
-            )
+                    .align(Alignment.Center)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 72.dp),
+                shape = RoundedCornerShape(26.dp),
+                color = Color.Transparent
+            ) {
+                Box(
+                    modifier = Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { }
+                ) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(LocalContext.current)
+                            .data(imageUrl)
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = "查看原图",
+                        modifier = Modifier.fillMaxWidth(),
+                        contentScale = ContentScale.Fit
+                    )
+                }
+            }
         }
     }
 }
@@ -476,22 +716,22 @@ fun BottomVoiceRecordPanel(
             targetOffsetY = { fullHeight -> fullHeight },
             animationSpec = tween(durationMillis = 250, easing = FastOutLinearInEasing)
         ) + fadeOut(tween(200)),
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxSize()
     ) {
-        Surface(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(240.dp),
-            color = SurfaceInfoSoft,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-            shadowElevation = 16.dp
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.08f))
+                .navigationBarsPadding(),
+            contentAlignment = Alignment.BottomCenter
         ) {
-            Column(
+            Surface(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding()
-                    .padding(top = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(horizontal = 28.dp, vertical = 22.dp)
+                    .widthIn(max = 300.dp),
+                color = Color.White.copy(alpha = 0.97f),
+                shape = RoundedCornerShape(30.dp),
+                shadowElevation = 22.dp
             ) {
                 // 时长显示
                 Text(
@@ -979,7 +1219,7 @@ fun ChatBubble(
             when {
                 // 语音消息
                 message.isVoice -> {
-                    VoiceBubble(
+                    ModernVoiceBubble(
                         duration = message.voiceDuration,
                         isUser = message.isUser,
                         isPlaying = isPlaying,
@@ -988,7 +1228,7 @@ fun ChatBubble(
                     )
                 }
                 // 图片消息
-                message.isImage && message.imageUrl != null -> {
+                message.imageUrl != null && message.imageUrl.isNotBlank() -> {
                     ImageBubble(
                         imageUrl = message.imageUrl,
                         text = message.text,
@@ -1011,6 +1251,99 @@ fun ChatBubble(
 // ChatScreen.kt
 
 @Composable
+fun ModernVoiceBubble(
+    duration: Int,
+    isUser: Boolean,
+    isPlaying: Boolean = false,
+    playProgress: Float = 0f,
+    onClick: () -> Unit
+) {
+    val clampedDuration = duration.coerceIn(1, 60)
+    val formattedDuration = String.format("%d\"", clampedDuration)
+    val baseWaveColor = if (isUser) Color.White else primaryBlue
+    val bubbleWidth = 142.dp
+    val barCount = 10
+    val waveformWidth = 54.dp
+    val waveformSeed = remember(clampedDuration, isUser, barCount) { clampedDuration * 19 + if (isUser) 7 else 13 }
+    val waveformHeights = remember(waveformSeed, isPlaying, playProgress, barCount) {
+        List(barCount) { index ->
+            val random = Random(waveformSeed + index * 29)
+            val idle = random.nextInt(8, 17)
+            val activeBoost = if (isPlaying) (((index + 1) * (playProgress + 0.25f)) % 1f * 10f).toInt() else 0
+            (idle + activeBoost).coerceIn(8, 24).dp
+        }
+    }
+
+    Surface(
+        modifier = Modifier
+            .width(bubbleWidth)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { onClick() },
+        shape = RoundedCornerShape(
+            topStart = 22.dp,
+            topEnd = 22.dp,
+            bottomStart = if (isUser) 22.dp else 8.dp,
+            bottomEnd = if (isUser) 8.dp else 22.dp
+        ),
+        color = if (isUser) primaryBlue else Color.White.copy(alpha = 0.96f),
+        shadowElevation = 6.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Crossfade(targetState = isPlaying, label = "voice_bubble_icon") { playing ->
+                Icon(
+                    imageVector = if (playing) Icons.Default.Pause else Icons.Rounded.Mic,
+                    contentDescription = if (playing) "暂停" else "播放",
+                    tint = if (isUser) Color.White else primaryBlue,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Row(
+                modifier = Modifier.width(waveformWidth),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                waveformHeights.forEachIndexed { index, height ->
+                    val animatedHeight by animateDpAsState(
+                        targetValue = height,
+                        animationSpec = tween(durationMillis = 180),
+                        label = "voice_bubble_wave_height"
+                    )
+                    val barAlpha by animateFloatAsState(
+                        targetValue = if (!isPlaying) 0.42f else 0.5f + (((index + 1) * (playProgress + 0.18f)) % 1f) * 0.45f,
+                        animationSpec = tween(durationMillis = 180),
+                        label = "voice_bubble_wave_alpha"
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .height(animatedHeight)
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(baseWaveColor.copy(alpha = barAlpha))
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Text(
+                text = formattedDuration,
+                fontSize = 12.sp,
+                color = if (isUser) Color.White.copy(alpha = 0.8f) else TextSecondary
+            )
+        }
+    }
+}
+
+@Composable
 fun VoiceBubble(
     duration: Int,
     isUser: Boolean,
@@ -1028,7 +1361,10 @@ fun VoiceBubble(
     Surface(
         modifier = Modifier
             .widthIn(min = 92.dp, max = 220.dp)
-            .clickable { onClick() },
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { onClick() },
         shape = RoundedCornerShape(
             topStart = 22.dp,
             topEnd = 22.dp,
@@ -1036,7 +1372,7 @@ fun VoiceBubble(
             bottomEnd = if (isUser) 8.dp else 22.dp
         ),
         color = if (isUser) primaryBlue else Color.White.copy(alpha = 0.96f),
-        shadowElevation = if (isUser) 0.dp else 6.dp
+        shadowElevation = 6.dp
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -1122,7 +1458,7 @@ fun ImageBubble(
             bottomEnd = if (isUser) 8.dp else 22.dp
         ),
         color = if (isUser) primaryBlue else Color.White.copy(alpha = 0.96f),
-        shadowElevation = if (isUser) 0.dp else 6.dp
+        shadowElevation = 6.dp
     ) {
         Column {
             Box(modifier = Modifier.fillMaxWidth()) {
@@ -1182,31 +1518,605 @@ fun TextBubble(text: String, isUser: Boolean) {
             bottomEnd = if (isUser) 8.dp else 22.dp
         ),
         color = if (isUser) primaryBlue else Color.White.copy(alpha = 0.96f),
-        shadowElevation = if (isUser) 0.dp else 6.dp
+        shadowElevation = 6.dp
     ) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
-            color = if (isUser) Color.White else Color.Black.copy(alpha = 0.85f),
-            fontSize = 15.sp,
-            lineHeight = 22.sp
-        )
+        if (isUser) {
+            Text(
+                text = text,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
+                color = Color.White,
+                fontSize = 15.sp,
+                lineHeight = 22.sp
+            )
+        } else {
+            MarkdownRichBubbleText(
+                text = text,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp)
+            )
+        }
     }
+}
+
+@Composable
+private fun MarkdownBubbleText(
+    text: String,
+    modifier: Modifier = Modifier
+) {
+    val textColor = Color.Black.copy(alpha = 0.85f)
+    val lines = remember(text) { text.replace("\r\n", "\n").split('\n') }
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        lines.forEach { rawLine ->
+            val line = rawLine.trimEnd()
+            when {
+                line.isBlank() -> Spacer(modifier = Modifier.height(4.dp))
+                line.startsWith("### ") -> MarkdownLineText(
+                    text = line.removePrefix("### ").trim(),
+                    color = textColor,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                line.startsWith("## ") -> MarkdownLineText(
+                    text = line.removePrefix("## ").trim(),
+                    color = textColor,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                line.startsWith("# ") -> MarkdownLineText(
+                    text = line.removePrefix("# ").trim(),
+                    color = textColor,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                line.startsWith("- ") || line.startsWith("* ") -> {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Text(
+                            text = "•",
+                            color = primaryBlue,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                        MarkdownLineText(
+                            text = line.drop(2).trim(),
+                            color = textColor,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                Regex("""^\d+\.\s+.*""").matches(line) -> {
+                    val marker = line.substringBefore(".") + "."
+                    val content = line.substringAfter(".").trim()
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Text(
+                            text = marker,
+                            color = primaryBlue,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                        MarkdownLineText(
+                            text = content,
+                            color = textColor,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                else -> MarkdownLineText(
+                    text = line,
+                    color = textColor
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MarkdownLineText(
+    text: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    fontSize: androidx.compose.ui.unit.TextUnit = 15.sp,
+    fontWeight: FontWeight = FontWeight.Normal
+) {
+    Text(
+        text = remember(text, color) { parseInlineMarkdown(text, color) },
+        modifier = modifier,
+        color = color,
+        fontSize = fontSize,
+        fontWeight = fontWeight,
+        lineHeight = (fontSize.value + 7).sp
+    )
+}
+
+private fun parseInlineMarkdown(text: String, color: Color): AnnotatedString {
+    val builder = AnnotatedString.Builder()
+    val regex = Regex("""\*\*(.+?)\*\*|`([^`]+)`""")
+    var currentIndex = 0
+
+    regex.findAll(text).forEach { match ->
+        val range = match.range
+        if (range.first > currentIndex) {
+            builder.append(text.substring(currentIndex, range.first))
+        }
+
+        val boldText = match.groups[1]?.value
+        val codeText = match.groups[2]?.value
+
+        when {
+            boldText != null -> {
+                builder.pushStyle(SpanStyle(fontWeight = FontWeight.Bold, color = color))
+                builder.append(boldText)
+                builder.pop()
+            }
+            codeText != null -> {
+                builder.pushStyle(
+                    SpanStyle(
+                        fontWeight = FontWeight.Medium,
+                        background = primaryBlue.copy(alpha = 0.08f),
+                        color = color
+                    )
+                )
+                builder.append(codeText)
+                builder.pop()
+            }
+        }
+
+        currentIndex = range.last + 1
+    }
+
+    if (currentIndex < text.length) {
+        builder.append(text.substring(currentIndex))
+    }
+
+    return builder.toAnnotatedString()
 }
 
 // =======================
 //   附件面板
 // =======================
 @Composable
-fun AttachmentMenuPanel(onImageClick: () -> Unit, onFileClick: () -> Unit) {
+private fun MarkdownRichBubbleText(
+    text: String,
+    modifier: Modifier = Modifier
+) {
+    val textColor = Color.Black.copy(alpha = 0.85f)
+    val blocks = remember(text) { parseMarkdownBlocksRich(text) }
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        blocks.forEach { block ->
+            when (block) {
+                is MarkdownBlockRich.Spacer -> Spacer(modifier = Modifier.height(4.dp))
+                is MarkdownBlockRich.Heading -> MarkdownRichLineText(
+                    text = block.text,
+                    color = textColor,
+                    fontSize = when (block.level) {
+                        1 -> 18.sp
+                        2 -> 17.sp
+                        else -> 16.sp
+                    },
+                    fontWeight = FontWeight.Bold
+                )
+                is MarkdownBlockRich.BulletItem -> MarkdownRichListItem(
+                    marker = "•",
+                    text = block.text,
+                    color = textColor
+                )
+                is MarkdownBlockRich.OrderedItem -> MarkdownRichListItem(
+                    marker = "${block.index}.",
+                    text = block.text,
+                    color = textColor
+                )
+                is MarkdownBlockRich.Quote -> MarkdownQuoteBlockRich(
+                    text = block.text,
+                    color = textColor
+                )
+                is MarkdownBlockRich.CodeFence -> MarkdownCodeBlockRich(
+                    text = block.text,
+                    color = textColor
+                )
+                is MarkdownBlockRich.Table -> MarkdownTableBlockRich(
+                    rows = block.rows,
+                    color = textColor
+                )
+                is MarkdownBlockRich.Paragraph -> MarkdownRichLineText(
+                    text = block.text,
+                    color = textColor
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MarkdownRichListItem(
+    marker: String,
+    text: String,
+    color: Color
+) {
     Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            text = marker,
+            color = primaryBlue,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(top = 2.dp)
+        )
+        MarkdownRichLineText(
+            text = text,
+            color = color,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun MarkdownQuoteBlockRich(
+    text: String,
+    color: Color
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .heightIn(min = 18.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(primaryBlue.copy(alpha = 0.55f))
+        )
+        MarkdownRichLineText(
+            text = text,
+            color = color.copy(alpha = 0.9f),
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun MarkdownCodeBlockRich(
+    text: String,
+    color: Color
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = primaryBlue.copy(alpha = 0.06f)
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            color = color,
+            fontSize = 13.sp,
+            lineHeight = 20.sp
+        )
+    }
+}
+
+@Composable
+private fun MarkdownTableBlockRich(
+    rows: List<List<String>>,
+    color: Color
+) {
+    val maxColumns = rows.maxOfOrNull { it.size } ?: return
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = primaryBlue.copy(alpha = 0.04f)
+    ) {
+        Column(
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(1.dp)
+        ) {
+            rows.forEachIndexed { rowIndex, row ->
+                Row {
+                    repeat(maxColumns) { columnIndex ->
+                        val cellText = row.getOrNull(columnIndex).orEmpty()
+                        Box(
+                            modifier = Modifier
+                                .widthIn(min = 96.dp)
+                                .background(
+                                    if (rowIndex == 0) primaryBlue.copy(alpha = 0.08f)
+                                    else Color.White.copy(alpha = 0.9f)
+                                )
+                                .padding(horizontal = 10.dp, vertical = 9.dp)
+                        ) {
+                            MarkdownRichLineText(
+                                text = cellText,
+                                color = color,
+                                fontSize = 13.sp,
+                                fontWeight = if (rowIndex == 0) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        }
+                        if (columnIndex < maxColumns - 1) {
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .fillMaxHeight()
+                                    .background(primaryBlue.copy(alpha = 0.12f))
+                            )
+                        }
+                    }
+                }
+                if (rowIndex < rows.lastIndex) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(primaryBlue.copy(alpha = 0.12f))
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MarkdownRichLineText(
+    text: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    fontSize: androidx.compose.ui.unit.TextUnit = 15.sp,
+    fontWeight: FontWeight = FontWeight.Normal
+) {
+    Text(
+        text = remember(text, color) { parseInlineMarkdownRich(text, color) },
+        modifier = modifier,
+        color = color,
+        fontSize = fontSize,
+        fontWeight = fontWeight,
+        lineHeight = (fontSize.value + 7).sp
+    )
+}
+
+private fun parseInlineMarkdownRich(text: String, color: Color): AnnotatedString {
+    val builder = AnnotatedString.Builder()
+    val regex = Regex("""\*\*(.+?)\*\*|\*(.+?)\*|_(.+?)_|`([^`]+)`""")
+    var currentIndex = 0
+
+    regex.findAll(text).forEach { match ->
+        val range = match.range
+        if (range.first > currentIndex) {
+            builder.append(text.substring(currentIndex, range.first))
+        }
+
+        val boldText = match.groups[1]?.value
+        val italicStarText = match.groups[2]?.value
+        val italicUnderlineText = match.groups[3]?.value
+        val codeText = match.groups[4]?.value
+
+        when {
+            boldText != null -> {
+                builder.pushStyle(SpanStyle(fontWeight = FontWeight.Bold, color = color))
+                builder.append(boldText)
+                builder.pop()
+            }
+            italicStarText != null -> {
+                builder.pushStyle(SpanStyle(fontStyle = FontStyle.Italic, color = color))
+                builder.append(italicStarText)
+                builder.pop()
+            }
+            italicUnderlineText != null -> {
+                builder.pushStyle(SpanStyle(fontStyle = FontStyle.Italic, color = color))
+                builder.append(italicUnderlineText)
+                builder.pop()
+            }
+            codeText != null -> {
+                builder.pushStyle(
+                    SpanStyle(
+                        fontWeight = FontWeight.Medium,
+                        background = primaryBlue.copy(alpha = 0.08f),
+                        color = color
+                    )
+                )
+                builder.append(codeText)
+                builder.pop()
+            }
+        }
+
+        currentIndex = range.last + 1
+    }
+
+    if (currentIndex < text.length) {
+        builder.append(text.substring(currentIndex))
+    }
+
+    return builder.toAnnotatedString()
+}
+
+private sealed interface MarkdownBlockRich {
+    data object Spacer : MarkdownBlockRich
+    data class Heading(val level: Int, val text: String) : MarkdownBlockRich
+    data class Paragraph(val text: String) : MarkdownBlockRich
+    data class BulletItem(val text: String) : MarkdownBlockRich
+    data class OrderedItem(val index: Int, val text: String) : MarkdownBlockRich
+    data class Quote(val text: String) : MarkdownBlockRich
+    data class CodeFence(val text: String) : MarkdownBlockRich
+    data class Table(val rows: List<List<String>>) : MarkdownBlockRich
+}
+
+private fun parseMarkdownBlocksRich(text: String): List<MarkdownBlockRich> {
+    val lines = text.replace("\r\n", "\n").split('\n')
+    val blocks = mutableListOf<MarkdownBlockRich>()
+    var index = 0
+
+    while (index < lines.size) {
+        val rawLine = lines[index]
+        val line = rawLine.trimEnd()
+
+        if (line.isBlank()) {
+            blocks += MarkdownBlockRich.Spacer
+            index++
+            continue
+        }
+
+        if (line.startsWith("```")) {
+            val codeLines = mutableListOf<String>()
+            index++
+            while (index < lines.size && !lines[index].trimEnd().startsWith("```")) {
+                codeLines += lines[index]
+                index++
+            }
+            if (index < lines.size) {
+                index++
+            }
+            blocks += MarkdownBlockRich.CodeFence(codeLines.joinToString("\n"))
+            continue
+        }
+
+        if (line.contains("|")) {
+            val tableRows = mutableListOf<List<String>>()
+            var tableIndex = index
+            while (tableIndex < lines.size) {
+                val tableLine = lines[tableIndex].trim()
+                if (tableLine.isBlank() || !tableLine.contains("|")) {
+                    break
+                }
+                if (!tableLine.matches(Regex("""^\|?[\s:\-|]+\|?$"""))) {
+                    tableRows += parseMarkdownTableRowRich(tableLine)
+                }
+                tableIndex++
+            }
+            if (tableRows.size >= 2) {
+                blocks += MarkdownBlockRich.Table(tableRows)
+                index = tableIndex
+                continue
+            }
+        }
+
+        when {
+            line.startsWith("### ") -> {
+                blocks += MarkdownBlockRich.Heading(3, line.removePrefix("### ").trim())
+                index++
+            }
+            line.startsWith("## ") -> {
+                blocks += MarkdownBlockRich.Heading(2, line.removePrefix("## ").trim())
+                index++
+            }
+            line.startsWith("# ") -> {
+                blocks += MarkdownBlockRich.Heading(1, line.removePrefix("# ").trim())
+                index++
+            }
+            line.startsWith("- ") || line.startsWith("* ") -> {
+                blocks += MarkdownBlockRich.BulletItem(line.drop(2).trim())
+                index++
+            }
+            Regex("""^\d+\.\s+.*""").matches(line) -> {
+                blocks += MarkdownBlockRich.OrderedItem(
+                    index = line.substringBefore(".").toIntOrNull() ?: 1,
+                    text = line.substringAfter(".").trim()
+                )
+                index++
+            }
+            line.trimStart().startsWith(">") -> {
+                val quoteLines = mutableListOf<String>()
+                var quoteIndex = index
+                while (quoteIndex < lines.size && lines[quoteIndex].trimStart().startsWith(">")) {
+                    quoteLines += lines[quoteIndex].trimStart().removePrefix(">").trim()
+                    quoteIndex++
+                }
+                blocks += MarkdownBlockRich.Quote(quoteLines.joinToString("\n"))
+                index = quoteIndex
+            }
+            else -> {
+                val paragraphLines = mutableListOf<String>()
+                var paragraphIndex = index
+                while (paragraphIndex < lines.size) {
+                    val paragraphLine = lines[paragraphIndex].trimEnd()
+                    if (paragraphLine.isBlank()) {
+                        break
+                    }
+                    if (
+                        paragraphLine.startsWith("# ") ||
+                        paragraphLine.startsWith("## ") ||
+                        paragraphLine.startsWith("### ") ||
+                        paragraphLine.startsWith("- ") ||
+                        paragraphLine.startsWith("* ") ||
+                        paragraphLine.startsWith("```") ||
+                        paragraphLine.trimStart().startsWith(">") ||
+                        paragraphLine.contains("|") ||
+                        Regex("""^\d+\.\s+.*""").matches(paragraphLine)
+                    ) {
+                        break
+                    }
+                    paragraphLines += paragraphLine.trim()
+                    paragraphIndex++
+                }
+                blocks += MarkdownBlockRich.Paragraph(paragraphLines.joinToString("\n"))
+                index = paragraphIndex
+            }
+        }
+    }
+
+    return blocks
+}
+
+private fun parseMarkdownTableRowRich(line: String): List<String> {
+    return line
+        .trim()
+        .trim('|')
+        .split('|')
+        .map { it.trim() }
+}
+
+@Composable
+fun AttachmentMenuPanel(
+    onCameraClick: () -> Unit,
+    onAlbumClick: () -> Unit,
+    onFileClick: () -> Unit
+) {
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 16.dp, bottom = 48.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly
+            .padding(horizontal = 22.dp, vertical = 20.dp)
     ) {
-        AttachmentItem(Icons.Rounded.Image, "相册/拍照", primaryBlue, onImageClick)
-        AttachmentItem(Icons.Rounded.Folder, "上传文件", WarningAmber, onFileClick)
+        Text(
+            text = "选择上传方式",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = TextPrimary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "拍照、从相册选择，或通过文件管理器导入图片",
+            fontSize = 13.sp,
+            color = TextSecondary,
+            lineHeight = 20.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(22.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            AttachmentItem(Icons.Default.PhotoCamera, "拍照", primaryBlue, onCameraClick)
+            AttachmentItem(Icons.Rounded.Image, "相册", primaryBlue, onAlbumClick)
+            AttachmentItem(Icons.Rounded.Folder, "文件", WarningAmber, onFileClick)
+        }
+        Spacer(modifier = Modifier.height(16.dp))
     }
 }
 
@@ -1222,15 +2132,40 @@ fun AttachmentItem(icon: ImageVector, text: String, color: Color, onClick: () ->
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = Color.White,
-            modifier = Modifier.size(60.dp),
-            shadowElevation = 2.dp
+            modifier = Modifier.size(68.dp),
+            shadowElevation = 4.dp,
+            tonalElevation = 0.dp
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(imageVector = icon, contentDescription = text, tint = color, modifier = Modifier.size(28.dp))
+                Surface(
+                    shape = CircleShape,
+                    color = color.copy(alpha = 0.14f),
+                    modifier = Modifier.size(42.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = text,
+                            tint = color,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
             }
         }
         Spacer(modifier = Modifier.height(10.dp))
-        Text(text, fontSize = 12.sp, color = TextQuaternary, fontWeight = FontWeight.Medium)
+        Text(text, fontSize = 13.sp, color = TextSecondary, fontWeight = FontWeight.Medium)
     }
 }
 
+private fun createChatImageUri(context: Context): Uri {
+    val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+    val storageDir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
+        ?: context.filesDir
+    val file = File.createTempFile("CHAT_${timeStamp}_", ".jpg", storageDir)
+    return FileProvider.getUriForFile(
+        context,
+        "${context.packageName}.fileprovider",
+        file
+    )
+}

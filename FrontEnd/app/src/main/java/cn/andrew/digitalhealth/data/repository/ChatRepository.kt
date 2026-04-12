@@ -1,5 +1,6 @@
 package cn.andrew.digitalhealth.data.repository
 
+import cn.andrew.digitalhealth.core.network.NetworkConfig
 import cn.andrew.digitalhealth.data.datasource.local.ChatLocalDataSource
 import cn.andrew.digitalhealth.data.datasource.remote.ChatRemoteDataSource
 import cn.andrew.digitalhealth.data.local.entity.ChatSessionEntity
@@ -19,12 +20,15 @@ import kotlinx.coroutines.flow.map
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 import javax.inject.Inject
 
 class ChatRepository @Inject constructor(
     private val remoteDataSource: ChatRemoteDataSource,
     private val localDataSource: ChatLocalDataSource
 ) : ChatRepositoryContract {
+
+    private val baseUrl = NetworkConfig.BASE_URL
 
     override fun observeSession(sessionId: String): Flow<List<ChatMessage>> {
         return localDataSource.observeMessages(sessionId).map { items -> items.map { it.toDomain() } }
@@ -113,15 +117,16 @@ class ChatRepository @Inject constructor(
     override suspend fun refreshSessionMessagesFromRemote(sessionId: String): List<ChatMessage> {
         val response = remoteDataSource.getMessages(sessionId)
         val messages = response.data?.messages.orEmpty().map { item ->
+            val resolvedImageUrl = item.imageUrl?.takeIf { it.isNotBlank() }?.let(::buildFullMediaUrl)
             ChatMessage(
                 id = item.id,
                 text = item.text,
                 isUser = item.isUser,
-                imageUrl = item.imageUrl,
-                isImage = item.isImage,
+                imageUrl = resolvedImageUrl,
+                isImage = item.isImage || resolvedImageUrl != null,
                 isVoice = item.isVoice,
                 voiceDuration = item.voiceDuration,
-                voiceFilePath = item.voiceFilePath,
+                voiceFilePath = item.voiceFilePath?.let(::buildFullMediaUrl),
                 createdAt = item.createdAt
             )
         }
@@ -129,6 +134,15 @@ class ChatRepository @Inject constructor(
             replaceSessionMessages(sessionId, messages)
         }
         return messages
+    }
+
+    private fun buildFullMediaUrl(serverPath: String): String {
+        return when {
+            serverPath.startsWith("http://") || serverPath.startsWith("https://") -> serverPath
+            File(serverPath).isAbsolute -> serverPath
+            serverPath.startsWith("/") -> baseUrl + serverPath
+            else -> "$baseUrl/$serverPath"
+        }
     }
 
     override suspend fun sendTextMessage(command: ChatTextCommand): ChatReplyResult {
@@ -146,6 +160,7 @@ class ChatRepository @Inject constructor(
     override suspend fun sendVoiceFile(command: ChatVoiceFileCommand): ChatVoiceResult {
         val response = remoteDataSource.sendVoiceFile(
             sessionId = command.sessionId.asPlainText(),
+            duration = command.duration.toString().asPlainText(),
             file = command.file.toMultipart()
         )
         return ChatVoiceResult(
@@ -154,7 +169,8 @@ class ChatRepository @Inject constructor(
             sessionId = response.data?.sessionId,
             transcript = response.data?.transcript,
             reply = response.data?.reply,
-            duration = response.data?.duration
+            duration = response.data?.duration,
+            audioUrl = response.data?.audioUrl
         )
     }
 

@@ -172,6 +172,11 @@ class ChatViewModel @Inject constructor(
                 )
 
                 if (response.code == 200 && !response.reply.isNullOrBlank()) {
+                    response.audioUrl
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { serverAudioUrl ->
+                            persistVoiceMessagePath(userVoiceMessage, serverAudioUrl)
+                        }
                     val transcript = response.transcript ?: "语音识别失败"
 
                     val replyMessage = ChatMessage(text = response.reply, isUser = false)
@@ -270,9 +275,42 @@ class ChatViewModel @Inject constructor(
         }
     }
 
+    private fun persistVoiceMessagePath(oldMessage: ChatMessage, voiceFilePath: String) {
+        val persistedMessage = oldMessage.copy(voiceFilePath = buildFullMediaUrl(voiceFilePath))
+        viewModelScope.launch {
+            saveChatMessageUseCase(currentSessionId, persistedMessage.toDomain())
+        }
+    }
+
+    private fun updateVoiceMessagePath(oldMessage: ChatMessage, voiceFilePath: String) {
+        val index = messages.indexOf(oldMessage)
+        if (index != -1) {
+            messages[index] = oldMessage.copy(voiceFilePath = buildFullMediaUrl(voiceFilePath))
+            viewModelScope.launch {
+                saveChatMessageUseCase(currentSessionId, messages[index].toDomain())
+            }
+        }
+    }
+
     fun playVoiceMessage(message: ChatMessage) {
         val source = buildFullMediaUrl(message.voiceFilePath ?: return)
-        if (!audioPlayer.canPlay(source)) return
+        if (!audioPlayer.canPlay(source)) {
+            viewModelScope.launch {
+                val refreshedMessages = runCatching { refreshChatSessionMessagesUseCase(currentSessionId) }
+                    .getOrNull()
+                    ?.map { it.toPresentation() }
+                    .orEmpty()
+                if (refreshedMessages.isNotEmpty()) {
+                    messages.clear()
+                    messages.addAll(refreshedMessages)
+                    val refreshedMessage = refreshedMessages.firstOrNull {
+                        it.isVoice && it.createdAt == message.createdAt && it.isUser == message.isUser
+                    } ?: refreshedMessages.firstOrNull { it.isVoice }
+                    refreshedMessage?.let { playVoiceMessage(it) }
+                }
+            }
+            return
+        }
 
         if (_playingMessageId.value == message.id) {
             audioPlayer.stop()

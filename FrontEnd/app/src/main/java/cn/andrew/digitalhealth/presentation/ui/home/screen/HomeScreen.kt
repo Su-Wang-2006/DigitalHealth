@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,11 +59,11 @@ fun MainPageScreen(
     uploadViewModel: UploadViewModel = hiltViewModel(),
     metricViewModel: MetricViewModel = hiltViewModel()
 ) {
-    var selectedTab by remember { mutableStateOf(0) }
+    var selectedTab by rememberSaveable { mutableStateOf(0) }
     var showCameraPopup by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var imageUri by remember { mutableStateOf<Uri?>(null) }
-    var selectedMemberId by remember { mutableStateOf<Long?>(null) }
+    var selectedMemberId by rememberSaveable { mutableStateOf<Long?>(null) }
     val memberUiState by memberViewModel.uiState.collectAsStateWithLifecycle()
     val memberList = memberUiState.memberList
 

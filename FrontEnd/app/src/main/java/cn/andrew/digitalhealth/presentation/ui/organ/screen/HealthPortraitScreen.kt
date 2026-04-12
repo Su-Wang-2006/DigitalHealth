@@ -95,6 +95,9 @@ fun HealthPortraitContent(
     val coroutineScope = rememberCoroutineScope()
 
     val portraitData = organUiState.portraitData
+    val showInitialLoading = portraitData == null &&
+        organUiState.errorMessage == null &&
+        selectedMemberName.isNotBlank()
     val categoryByName = remember(portraitData) {
         portraitData?.categories.orEmpty().associateBy { it.typeName }
     }
@@ -129,6 +132,16 @@ fun HealthPortraitContent(
                 listState.animateScrollToItem(1)
             }
         }
+    }
+
+    if (showInitialLoading) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(color = ColorGreen)
+        }
+        return
     }
 
     LazyColumn(

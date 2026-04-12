@@ -337,7 +337,17 @@ fun ChatScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        items(messages, key = { it.id }) { message ->
+                        items(
+                            items = messages,
+                            key = { it.id },
+                            contentType = { message ->
+                                when {
+                                    message.isVoice -> "voice"
+                                    message.imageUrl != null -> "image"
+                                    else -> "text"
+                                }
+                            }
+                        ) { message ->
                             val isThisPlaying = playingMessageId == message.id
                             ChatBubble(
                                 message = message,
@@ -1049,6 +1059,8 @@ fun HistoryDrawerContent(
     onNewChat: () -> Unit,
     onSessionClick: (ChatSession) -> Unit
 ) {
+    val groupedSessions = remember(sessions) { sessions.groupBy { it.dateCategory } }
+
     ModalDrawerSheet(
         modifier = Modifier.width(310.dp),
         drawerShape = RoundedCornerShape(topEnd = 32.dp, bottomEnd = 32.dp),
@@ -1096,7 +1108,6 @@ fun HistoryDrawerContent(
                         EmptyHistoryState()
                     }
                 } else {
-                    val groupedSessions = sessions.groupBy { it.dateCategory }
                     groupedSessions.forEach { (category, sessionList) ->
                         item {
                             Text(
@@ -1265,12 +1276,9 @@ fun ModernVoiceBubble(
     val barCount = 10
     val waveformWidth = 54.dp
     val waveformSeed = remember(clampedDuration, isUser, barCount) { clampedDuration * 19 + if (isUser) 7 else 13 }
-    val waveformHeights = remember(waveformSeed, isPlaying, playProgress, barCount) {
+    val baseWaveformHeights = remember(waveformSeed, barCount) {
         List(barCount) { index ->
-            val random = Random(waveformSeed + index * 29)
-            val idle = random.nextInt(8, 17)
-            val activeBoost = if (isPlaying) (((index + 1) * (playProgress + 0.25f)) % 1f * 10f).toInt() else 0
-            (idle + activeBoost).coerceIn(8, 24).dp
+            Random(waveformSeed + index * 29).nextInt(8, 17).dp
         }
     }
 
@@ -1310,22 +1318,27 @@ fun ModernVoiceBubble(
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                waveformHeights.forEachIndexed { index, height ->
-                    val animatedHeight by animateDpAsState(
-                        targetValue = height,
-                        animationSpec = tween(durationMillis = 180),
+                baseWaveformHeights.forEachIndexed { index, baseHeight ->
+                    val targetHeight = if (isPlaying) {
+                        (baseHeight + ((((index + 1) * (playProgress + 0.25f)) % 1f) * 10f).dp).coerceIn(8.dp, 24.dp)
+                    } else {
+                        baseHeight
+                    }
+                    val barHeight by animateDpAsState(
+                        targetValue = targetHeight,
+                        animationSpec = tween(durationMillis = if (isPlaying) 180 else 260),
                         label = "voice_bubble_wave_height"
                     )
-                    val barAlpha by animateFloatAsState(
-                        targetValue = if (!isPlaying) 0.42f else 0.5f + (((index + 1) * (playProgress + 0.18f)) % 1f) * 0.45f,
-                        animationSpec = tween(durationMillis = 180),
-                        label = "voice_bubble_wave_alpha"
-                    )
+                    val barAlpha = if (isPlaying) {
+                        0.5f + (((index + 1) * (playProgress + 0.18f)) % 1f) * 0.45f
+                    } else {
+                        0.42f
+                    }
 
                     Box(
                         modifier = Modifier
                             .width(3.dp)
-                            .height(animatedHeight)
+                            .height(barHeight)
                             .clip(RoundedCornerShape(99.dp))
                             .background(baseWaveColor.copy(alpha = barAlpha))
                     )
@@ -1447,6 +1460,14 @@ fun ImageBubble(
     isUser: Boolean,
     onImageClick: (String) -> Unit
 ) {
+    val context = LocalContext.current
+    val imageRequest = remember(context, imageUrl) {
+        ImageRequest.Builder(context)
+            .data(imageUrl)
+            .crossfade(true)
+            .build()
+    }
+
     Surface(
         modifier = Modifier
             .widthIn(max = 292.dp)
@@ -1463,10 +1484,7 @@ fun ImageBubble(
         Column {
             Box(modifier = Modifier.fillMaxWidth()) {
                 AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(imageUrl)
-                        .crossfade(true)
-                        .build(),
+                    model = imageRequest,
                     contentDescription = "聊天图片",
                     modifier = Modifier
                         .fillMaxWidth()

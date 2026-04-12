@@ -9,7 +9,6 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.NavType
 import android.net.Uri
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import cn.andrew.digitalhealth.core.session.UserSession
 import cn.andrew.digitalhealth.presentation.ui.archive.screen.AIReportDetailScreen
 import cn.andrew.digitalhealth.presentation.ui.archive.screen.UploadArchiveScreen
@@ -28,13 +27,13 @@ import cn.andrew.digitalhealth.presentation.viewmodel.OrganViewModel
 import cn.andrew.digitalhealth.presentation.viewmodel.UploadViewModel
 
 @Composable
-fun AppNavigation() {
+fun AppNavigation(
+    sharedMemberViewModel: MemberViewModel,
+    sharedOrganViewModel: OrganViewModel,
+    sharedUploadViewModel: UploadViewModel,
+    sharedMetricViewModel: MetricViewModel
+) {
     val navController = rememberNavController()
-
-    val sharedMemberViewModel: MemberViewModel = hiltViewModel()
-    val sharedOrganViewModel: OrganViewModel = hiltViewModel()
-    val sharedUploadViewModel: UploadViewModel = hiltViewModel()
-    val sharedMetricViewModel: MetricViewModel = hiltViewModel()
     val uploadUiState = sharedUploadViewModel.uiState.collectAsState().value
 
     NavHost(

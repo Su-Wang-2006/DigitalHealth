@@ -1,5 +1,6 @@
 ﻿package cn.andrew.digitalhealth.presentation.ui.metric.screen
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -34,14 +36,14 @@ import androidx.navigation.NavController
 import cn.andrew.digitalhealth.presentation.model.MetricItemDto
 import cn.andrew.digitalhealth.presentation.ui.theme.AccentBlue
 import cn.andrew.digitalhealth.presentation.ui.theme.BrandBlueSoft
+import cn.andrew.digitalhealth.presentation.ui.theme.BrandGreen
 import cn.andrew.digitalhealth.presentation.ui.theme.DividerLight
 import cn.andrew.digitalhealth.presentation.ui.theme.ErrorRed
 import cn.andrew.digitalhealth.presentation.ui.theme.LightBlueSurface
-import cn.andrew.digitalhealth.presentation.ui.theme.MetricDetailGradient
-import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceCard
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceCardSoft
 import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimary
 import cn.andrew.digitalhealth.presentation.ui.theme.TextSoft
+import cn.andrew.digitalhealth.presentation.ui.theme.ThemeBlueStrong
 import cn.andrew.digitalhealth.presentation.viewmodel.MetricViewModel
 import android.widget.Toast
 
@@ -63,11 +65,6 @@ fun MetricDetailScreen(
     val textPrimary = TextPrimary
 
     // 渐变背景
-    val backgroundBrush = Brush.verticalGradient(
-        colors = MetricDetailGradient,
-        startY = 0f, endY = 1000f
-    )
-
     // 1. 获取后端全量数据
     val rawBackendData by viewModel.rawMetricsList.collectAsState()
     val isSubmittingManualMetric by viewModel.isSubmittingManualMetric.collectAsState()
@@ -104,7 +101,8 @@ fun MetricDetailScreen(
     Scaffold(
         containerColor = Color.Transparent,
     ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize().background(backgroundBrush)) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            MetricDetailBackground()
             Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
 
                 // 1. 导航栏
@@ -389,11 +387,140 @@ private fun MetricInputField(
 // ================= UI 组件 =================
 
 @Composable
+private fun MetricDetailBackground() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF6F8FB))
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    listOf(
+                        ThemeBlueStrong.copy(alpha = 0.10f),
+                        AccentBlue.copy(alpha = 0.07f),
+                        BrandGreen.copy(alpha = 0.035f),
+                        Color.Transparent
+                    ),
+                    startY = 0f,
+                    endY = size.height * 0.62f
+                )
+            )
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.72f),
+                        Color.Transparent,
+                        Color.White.copy(alpha = 0.58f)
+                    )
+                )
+            )
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    listOf(
+                        ThemeBlueStrong.copy(alpha = 0.08f),
+                        BrandGreen.copy(alpha = 0.07f),
+                        Color.Transparent
+                    )
+                ),
+                size = Size(size.width, size.height * 0.28f)
+            )
+
+            val gridColor = AccentBlue.copy(alpha = 0.035f)
+            val step = 42.dp.toPx()
+            var x = 0f
+            while (x <= size.width) {
+                drawLine(
+                    color = gridColor,
+                    start = Offset(x, 0f),
+                    end = Offset(x, size.height),
+                    strokeWidth = 1f
+                )
+                x += step
+            }
+            var y = 96.dp.toPx()
+            while (y <= size.height) {
+                drawLine(
+                    color = gridColor,
+                    start = Offset(0f, y),
+                    end = Offset(size.width, y),
+                    strokeWidth = 1f
+                )
+                y += step
+            }
+
+            val trendPath = Path().apply {
+                moveTo(0f, size.height * 0.18f)
+                cubicTo(
+                    size.width * 0.28f,
+                    size.height * 0.11f,
+                    size.width * 0.42f,
+                    size.height * 0.27f,
+                    size.width * 0.62f,
+                    size.height * 0.19f
+                )
+                cubicTo(
+                    size.width * 0.78f,
+                    size.height * 0.13f,
+                    size.width * 0.86f,
+                    size.height * 0.22f,
+                    size.width,
+                    size.height * 0.16f
+                )
+            }
+            drawPath(
+                path = trendPath,
+                color = BrandGreen.copy(alpha = 0.10f),
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+    }
+}
+
+@Composable
+private fun MetricDetailPanel(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.86f)),
+        tonalElevation = 0.dp,
+        shadowElevation = 3.dp,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.98f),
+                            Color(0xFFFAFCFF).copy(alpha = 0.96f)
+                        )
+                    )
+                )
+                .padding(16.dp),
+            content = content
+        )
+    }
+}
+
+@Composable
 fun DynamicTrendChartCard(title: String, lines: List<ChartLineData>, xLabels: List<String>) {
-    Surface(shape = RoundedCornerShape(16.dp), color = SurfaceCard, modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    MetricDetailPanel {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.size(28.dp).background(lines.firstOrNull()?.color ?: AccentBlue, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(lines.firstOrNull()?.color ?: AccentBlue, BrandGreen)
+                            ),
+                            RoundedCornerShape(8.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(Icons.AutoMirrored.Rounded.ShowChart, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                 }
                 Spacer(modifier = Modifier.width(8.dp))
@@ -428,7 +555,18 @@ fun DynamicTrendChartCard(title: String, lines: List<ChartLineData>, xLabels: Li
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFFF8FBFF), Color.White)
+                            )
+                        )
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                     val width = size.width
                     val height = size.height
@@ -482,16 +620,22 @@ fun DynamicTrendChartCard(title: String, lines: List<ChartLineData>, xLabels: Li
                     }
                 }
             }
-        }
     }
 }
 
 @Composable
 fun DynamicStatusCard(title: String, statusItems: List<StatusItemData>, themeColor: Color) {
-    Surface(shape = RoundedCornerShape(16.dp), color = SurfaceCard, modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    MetricDetailPanel {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.size(28.dp).background(themeColor, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .background(
+                            Brush.linearGradient(listOf(themeColor, BrandGreen)),
+                            RoundedCornerShape(8.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(Icons.Rounded.Favorite, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                 }
                 Spacer(modifier = Modifier.width(8.dp))
@@ -501,7 +645,13 @@ fun DynamicStatusCard(title: String, statusItems: List<StatusItemData>, themeCol
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 statusItems.forEach { item ->
-                    Surface(shape = RoundedCornerShape(12.dp), color = SurfaceCard, modifier = Modifier.weight(1f)) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White.copy(alpha = 0.82f),
+                        border = BorderStroke(1.dp, LightBlueSurface.copy(alpha = 0.72f)),
+                        tonalElevation = 0.dp,
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Row(verticalAlignment = Alignment.Bottom) {
                                 Text(item.name, fontSize = 14.sp, color = TextPrimary)
@@ -512,7 +662,6 @@ fun DynamicStatusCard(title: String, statusItems: List<StatusItemData>, themeCol
                     }
                 }
             }
-        }
     }
 }
 
@@ -522,17 +671,15 @@ fun DynamicRecordsSection(
     records: List<RecordItemData>,
     themeColor: Color
 ) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = SurfaceCard,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    MetricDetailPanel {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
                         .size(28.dp)
-                        .background(themeColor, RoundedCornerShape(8.dp)),
+                        .background(
+                            Brush.linearGradient(listOf(themeColor, BrandGreen)),
+                            RoundedCornerShape(8.dp)
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.AutoMirrored.Rounded.List, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
@@ -548,7 +695,6 @@ fun DynamicRecordsSection(
                     DynamicRecordCard(record)
                 }
             }
-        }
     }
 }
 
@@ -559,9 +705,10 @@ fun DynamicRecordCard(record: RecordItemData) {
 
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = SurfaceCard,
-        tonalElevation = 1.dp,
-        shadowElevation = 2.dp,
+        color = Color.White.copy(alpha = 0.9f),
+        border = BorderStroke(1.dp, LightBlueSurface.copy(alpha = 0.68f)),
+        tonalElevation = 0.dp,
+        shadowElevation = 1.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -670,5 +817,3 @@ fun parseDataToDynamicUI(
 
     return ParsedUIResult(lines, statusItems, sortedRecords, labels)
 }
-
-

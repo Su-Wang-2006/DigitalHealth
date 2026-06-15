@@ -14,8 +14,11 @@ object RetrofitClient {
     val BASE_URL: String = NetworkConfig.BASE_URL
 
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
+        redactHeader("Authorization")
+        redactHeader("Cookie")
+        redactHeader("Set-Cookie")
         level = if (cn.andrew.digitalhealth.BuildConfig.DEBUG) {
-            HttpLoggingInterceptor.Level.BODY
+            HttpLoggingInterceptor.Level.BASIC
         } else {
             HttpLoggingInterceptor.Level.NONE
         }

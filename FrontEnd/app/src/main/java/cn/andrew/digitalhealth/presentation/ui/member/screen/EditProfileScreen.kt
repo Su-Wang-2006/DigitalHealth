@@ -58,6 +58,7 @@ import android.app.Activity
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.ui.graphics.vector.ImageVector
 import cn.andrew.digitalhealth.presentation.ui.theme.BrandBlue
+import cn.andrew.digitalhealth.presentation.ui.theme.BrandGreen
 import cn.andrew.digitalhealth.presentation.ui.theme.ErrorRed
 import cn.andrew.digitalhealth.presentation.ui.theme.LightBlueHeader as GradientLightBlue
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceBluePill
@@ -66,6 +67,7 @@ import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceNeutralSoft
 import cn.andrew.digitalhealth.presentation.ui.theme.TextDisabled
 import cn.andrew.digitalhealth.presentation.ui.theme.TextTertiary
 import cn.andrew.digitalhealth.presentation.ui.theme.TextMuted as TextSecondary
+import cn.andrew.digitalhealth.presentation.ui.common.component.ModernAmbientBackground
 
 private object NoIndication : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): Modifier.Node = object : Modifier.Node() {}
@@ -184,16 +186,13 @@ fun EditProfileScreen(
     BackHandler { onBack() }
 
     CompositionLocalProvider(LocalIndication provides NoIndication) {
-        Box(modifier = Modifier.fillMaxSize().background(Color.White)) {
-            Box(modifier = Modifier.fillMaxWidth().height(300.dp).background(
-                Brush.verticalGradient(colors = listOf(GradientLightBlue, Color.White))
-            ))
+        Box(modifier = Modifier.fillMaxSize().background(Color(0xFFF6F8FB))) {
 
             Scaffold(
                 topBar = {
                     CenterAlignedTopAppBar(
                         title = { Text("完善个人信息", color = BrandBlue, fontSize = 18.sp, fontWeight = FontWeight.Bold) },
-                        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White),
                         navigationIcon = {
                             IconButton(onClick = onBack) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = BrandBlue)
@@ -218,7 +217,7 @@ fun EditProfileScreen(
                             modifier = Modifier
                                 .size(100.dp)
                                 .clip(CircleShape)
-                                .background(SurfaceNeutralSoft),
+                                .background(Color(0xFFF0F5FF)),
                             contentAlignment = Alignment.Center
                         ) {
                             if (selectedImageUri != null) {
@@ -257,6 +256,14 @@ fun EditProfileScreen(
 
                     Spacer(modifier = Modifier.height(40.dp))
 
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color(0xFFE6EBF2)),
+                        shadowElevation = 2.dp
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                     // 姓名输入
                     InfoRow(label = "姓名") {
                         BasicTextField(
@@ -294,6 +301,8 @@ fun EditProfileScreen(
                         Row(modifier = Modifier.weight(1f).offset(x = contentOffset), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             GenderButton("男生", selected = gender == "男生") { gender = "男生" }
                             GenderButton("女生", selected = gender == "女生") { gender = "女生" }
+                        }
+                    }
                         }
                     }
 

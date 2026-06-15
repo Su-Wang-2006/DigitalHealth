@@ -54,6 +54,9 @@ import coil.request.ImageRequest
 import cn.andrew.digitalhealth.presentation.viewmodel.MemberViewModel
 import cn.andrew.digitalhealth.core.network.NetworkConfig.BASE_URL
 import cn.andrew.digitalhealth.presentation.model.ArchiveItem
+import cn.andrew.digitalhealth.presentation.ui.common.component.ModernAmbientBackground
+import cn.andrew.digitalhealth.presentation.ui.common.component.ModernEmptyHint
+import cn.andrew.digitalhealth.presentation.ui.common.component.ModernGlassCard
 import cn.andrew.digitalhealth.presentation.ui.theme.LightBlueSurface as LightBlueBg
 import cn.andrew.digitalhealth.presentation.ui.theme.TextMuted as TextGray
 import cn.andrew.digitalhealth.presentation.ui.theme.BorderNeutral
@@ -125,11 +128,7 @@ fun ArchiveLoadingView() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(LightBlueBg, Color.White)
-                )
-            ),
+            .background(Color(0xFFF6F8FB)),
         contentAlignment = Alignment.Center
     ) {
         CircularProgressIndicator(color = ThemeBlue)
@@ -141,46 +140,16 @@ fun EmptyArchiveView() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(LightBlueBg, Color.White)
-                )
-            ),
+            .background(Color(0xFFF6F8FB)),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(modifier = Modifier.weight(1f))
 
-        EmptyStateIllustration()
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // 提示文字
-        Row(
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = "请点击下方按钮",
-                fontSize = 16.sp,
-                color = TextGray,
-                fontWeight = FontWeight.Normal
-            )
-
-            Icon(
-                imageVector = Icons.Default.CameraAlt,
-                contentDescription = "相机",
-                tint = TextGray,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Text(
-            text = "上传体检单和病历，开启健康管理新模式",
-            fontSize = 14.sp,
-            color = TextGray,
-            fontWeight = FontWeight.Normal
+        ModernEmptyHint(
+            title = "还没有健康档案",
+            subtitle = "点击底部相机上传体检单、病历或报告，系统会自动整理成时间线。",
+            icon = Icons.Default.CameraAlt,
+            modifier = Modifier.padding(horizontal = 24.dp)
         )
 
         Spacer(modifier = Modifier.weight(1.5f))
@@ -245,8 +214,8 @@ fun ArchiveCardList(
 ) {
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 2.dp, start = 4.dp, end = 16.dp)
+        modifier = Modifier.fillMaxSize().background(Color(0xFFF6F8FB)),
+        contentPadding = PaddingValues(top = 4.dp, start = 4.dp, end = 4.dp, bottom = 24.dp)
     ) {
         itemsIndexed(
             items = list,
@@ -339,16 +308,13 @@ fun ArchiveRecordCard(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            Surface(
+            ModernGlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = Color.White,
-                shadowElevation = 2.dp
+                shape = RoundedCornerShape(22.dp),
+                contentPadding = PaddingValues(16.dp)
             ) {
                 Column(
                     modifier = Modifier
-                        .border(1.dp, ThemeBlue.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
-                        .padding(16.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -367,7 +333,7 @@ fun ArchiveRecordCard(
 
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = SurfaceBlueTint
+                            color = ThemeBlue.copy(alpha = 0.10f)
                         ) {
                             Text(
                                 text = item.reportType.orEmpty().ifBlank { "报告" },
@@ -389,9 +355,10 @@ fun ArchiveRecordCard(
                             model = previewModel,
                             contentDescription = null,
                             modifier = Modifier
-                                .size(62.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(SurfaceNeutral),
+                                .size(68.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(SurfaceNeutral)
+                                .border(1.dp, Color(0xFFE6EBF2), RoundedCornerShape(18.dp)),
                             contentScale = ContentScale.Crop
                         )
 
@@ -412,14 +379,14 @@ fun ArchiveRecordCard(
                                 uploadViewModel.selectArchiveItem(item)
                                 onDetailClick(item)
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = ThemeBlue),
-                            shape = RoundedCornerShape(18.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF0F5FF)),
+                            shape = RoundedCornerShape(20.dp),
                             contentPadding = PaddingValues(horizontal = 14.dp),
                             modifier = Modifier
                                 .height(34.dp)
                                 .padding(start = 10.dp)
                         ) {
-                            Text("AI解读", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("AI解读", fontSize = 12.sp, color = ThemeBlue, fontWeight = FontWeight.Bold)
                         }
                     }
                 }

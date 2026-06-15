@@ -4,8 +4,17 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -24,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -103,8 +114,10 @@ fun MainPageScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(LightBlueBackground, Color.White)))
+            .background(Color(0xFFF6F8FB))
     ) {
+        ModernHomeBackdrop()
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -113,9 +126,16 @@ fun MainPageScreen(
             Spacer(modifier = Modifier.height(48.dp))
 
             // 1. 用户切换栏
-            val maskColor = LightBlueBackground
+            val maskColor = Color.White
             Row(
-                modifier = Modifier.fillMaxWidth().height(56.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(60.dp)
+                    .shadow(5.dp, RoundedCornerShape(30.dp), clip = false)
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFFAFCFF))))
+                    .border(BorderStroke(1.dp, Color(0xFFE6EBF2)), RoundedCornerShape(30.dp))
+                    .padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
@@ -142,11 +162,18 @@ fun MainPageScreen(
                     )
                 }
                 Box(
-                    modifier = Modifier.size(42.dp).shadow(elevation = 2.dp, shape = CircleShape).background(Color.White, CircleShape)
+                    modifier = Modifier.size(44.dp)
+                        .shadow(elevation = 4.dp, shape = CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(ThemeBlueStrong, Color(0xFF3CCB9B))
+                            ),
+                            CircleShape
+                        )
                         .clickable { navController.navigate("member/profile") },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(imageVector = Icons.Default.Add, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(24.dp))
+                    Icon(imageVector = Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
                 }
             }
 
@@ -163,7 +190,7 @@ fun MainPageScreen(
 
             // 3. 内容展示区
             MainPageTabContent(
-                modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = 95.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = 118.dp),
                 selectedTab = selectedTab,
                 navController = navController,
                 memberViewModel = memberViewModel,
@@ -199,6 +226,33 @@ fun MainPageScreen(
             },
             onPickImage = { pickImageLauncher.launch("image/*") },
             onPickPdf = { pickPdfLauncher.launch("application/pdf") }
+        )
+    }
+}
+
+@Composable
+private fun ModernHomeBackdrop() {
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color(0xFFF6F8FB),
+                    Color(0xFFF9FBFE),
+                    Color(0xFFF6F8FB)
+                )
+            )
+        )
+
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color(0x06256BEB),
+                    Color(0x0320C7A4),
+                    Color.Transparent
+                )
+            ),
+            topLeft = Offset(0f, 0f),
+            size = Size(size.width, size.height * 0.14f)
         )
     }
 }
@@ -334,33 +388,70 @@ fun PremiumFolderTabs(
 ) {
     val tabs = listOf("健康画像", "健康档案", "健康指标", "实时问答")
     val colorActive = TextPrimary
-    val colorInactive = TextPrimary.copy(alpha = 0.4f)
+    val colorInactive = Color(0xFF6B7280)
 
-    Row(modifier = Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-        tabs.forEachIndexed { index, title ->
-            val isSelected = index == selectedIndex
-            val textColor by animateColorAsState(if (isSelected) colorActive else colorInactive)
-            val textScale by animateFloatAsState(if (isSelected) 1.1f else 1f)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, Color(0xFFE6EBF2)),
+        shadowElevation = 4.dp
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFFAFCFF))))
+                .padding(5.dp)
+        ) {
+            val tabWidth = maxWidth / tabs.size
+            val indicatorOffset by animateDpAsState(
+                targetValue = tabWidth * selectedIndex,
+                animationSpec = tween(durationMillis = 260),
+                label = "tabIndicatorOffset"
+            )
+
             Box(
-                modifier = Modifier.weight(1f).fillMaxHeight()
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onTabSelected(index) },
-                contentAlignment = Alignment.Center
-            ) {
-                if (index == 1 && isArchiveRefreshing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        color = textColor,
-                        strokeWidth = 2.dp
+                modifier = Modifier
+                    .offset(x = indicatorOffset)
+                    .width(tabWidth)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(ThemeBlueStrong, ThemeBlue, Color(0xFF38C69B))
+                        )
                     )
-                } else {
-                    Text(
-                        text = title,
-                        fontSize = 16.sp,
-                        color = textColor,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        letterSpacing = 1.sp,
-                        modifier = Modifier.scale(textScale)
-                    )
+            )
+
+            Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                tabs.forEachIndexed { index, title ->
+                    val isSelected = index == selectedIndex
+                    val textColor by animateColorAsState(if (isSelected) Color.White else colorInactive)
+                    val textScale by animateFloatAsState(if (isSelected) 1.03f else 1f)
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onTabSelected(index) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (index == 1 && isArchiveRefreshing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = textColor,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text(
+                                text = title,
+                                fontSize = 15.sp,
+                                color = textColor,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                letterSpacing = 0.sp,
+                                modifier = Modifier.scale(textScale)
+                            )
+                        }
+                    }
                 }
             }
         }

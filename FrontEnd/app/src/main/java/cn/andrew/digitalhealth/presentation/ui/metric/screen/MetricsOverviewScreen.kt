@@ -1,6 +1,7 @@
 ﻿package cn.andrew.digitalhealth.presentation.ui.metric.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -10,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -21,12 +23,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import cn.andrew.digitalhealth.presentation.model.MetricItem
+import cn.andrew.digitalhealth.presentation.ui.common.component.ModernGradientAction
+import cn.andrew.digitalhealth.presentation.ui.common.component.ModernIconTile
+import cn.andrew.digitalhealth.presentation.ui.common.component.ModernSectionHeader
 import cn.andrew.digitalhealth.presentation.ui.theme.AccentBlue
+import cn.andrew.digitalhealth.presentation.ui.theme.BrandGreen
+import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceBlueTint
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceCard
 import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimary
 import cn.andrew.digitalhealth.presentation.ui.theme.TextSoft
@@ -49,48 +57,40 @@ fun HealthMetricsContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(top = 20.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(top = 18.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(text = "常用指标", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                MetricOverviewPanel(metricCount = metricsList.size)
+            }
 
-                    Surface(
-                        color = AccentBlue,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) {
-                            navController.navigate("edit_metrics")
-                        }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Rounded.Edit, contentDescription = "编辑", tint = Color.White, modifier = Modifier.size(14.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(text = "编辑", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        }
-                    }
+            item {
+                ModernSectionHeader(
+                    title = "常用指标",
+                    subtitle = "追踪你关注的健康指标变化",
+                    icon = Icons.Rounded.Edit
+                ) {
+                    ModernGradientAction(
+                        text = "编辑",
+                        icon = Icons.Rounded.Edit,
+                        modifier = Modifier.width(88.dp).height(40.dp)
+                    ) { navController.navigate("edit_metrics") }
                 }
             }
 
-            items(metricsList) { metric ->
-                MetricCardItem(
-                    metric = metric,
-                    onClick = {
-                        // 假设你在 Navigation 中注册的路由名字是 "metric_detail"
-                        // 如果你需要传递指标名称，可以写成 "metric_detail/${metric.title}"
-                        navController.navigate("metric_detail/${metric.title}")
-                    }
-                )
+            if (metricsList.isEmpty()) {
+                item {
+                    EmptyMetricPanel()
+                }
+            } else {
+                items(metricsList) { metric ->
+                    MetricCardItem(
+                        metric = metric,
+                        onClick = {
+                            navController.navigate("metric_detail/${metric.title}")
+                        }
+                    )
+                }
             }
         }
     }
@@ -101,81 +101,144 @@ fun MetricCardItem(
     metric: MetricItem,
     onClick: () -> Unit
 ) {
+    val latest = metric.values.firstOrNull()
+    val displayValue = latest?.value ?: "-"
+    val displayDate = latest?.label?.take(10).orEmpty()
+
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = SurfaceCard
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            ),
+        shape = RoundedCornerShape(20.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE6EBF2)),
+        shadowElevation = 2.dp
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.size(6.dp).background(AccentBlue, CircleShape))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(text = metric.title, color = AccentBlue, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(text = metric.unit, color = AccentBlue.copy(alpha = 0.7f), fontSize = 13.sp)
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
-                    val firstItem = metric.values.first()
-                    if (metric.title == "血压" && firstItem.value.contains("/")) {
-                        val parts = firstItem.value.split("/", limit = 2)
-                        val systolic = parts.getOrElse(0) { "-" }
-                        val diastolic = parts.getOrElse(1) { "-" }
-                        if (systolic == "-" || diastolic == "-") {
-                            Column {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .width(5.dp)
+                    .fillMaxHeight()
+                    .background(Brush.verticalGradient(listOf(AccentBlue, BrandGreen)))
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(text = metric.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        if (metric.unit.isNotBlank()) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = SurfaceBlueTint
+                            ) {
                                 Text(
-                                    text = "暂无数据",
-                                    fontSize = 13.sp,
-                                    color = TextSoft
+                                    text = metric.unit,
+                                    color = AccentBlue,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
-                            }
-                        } else {
-                            Column {
-                                Text(
-                                    text = "$systolic / $diastolic",
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Text(
-                                    text = firstItem.label.take(10),
-                                    fontSize = 12.sp,
-                                    color = TextSoft
-                                )
-                            }
-                        }
-                    } else {
-                        Column {
-                            if (firstItem.value == "-") {
-                                Text(
-                                    text = "暂无数据",
-                                    fontSize = 13.sp,
-                                    color = TextSoft
-                                )
-                            } else {
-                                Text(text = firstItem.value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Text(text = firstItem.label.take(10), fontSize = 12.sp, color = TextSoft)
                             }
                         }
                     }
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    if (displayValue == "-") {
+                        Text(
+                            text = "暂无数据",
+                            fontSize = 13.sp,
+                            color = TextSoft
+                        )
+                    } else {
+                        Text(
+                            text = displayValue,
+                            fontSize = 23.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = TextPrimary
+                        )
+                        if (displayDate.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(text = "最近记录 $displayDate", fontSize = 12.sp, color = TextSoft)
+                        }
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Brush.linearGradient(listOf(AccentBlue, BrandGreen))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, "详情", tint = Color.White, modifier = Modifier.size(18.dp))
                 }
             }
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(AccentBlue, CircleShape)
-                    .clickable { onClick() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowForward, "详情", tint = Color.White, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun MetricOverviewPanel(metricCount: Int) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE6EBF2)),
+        shadowElevation = 2.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            ModernIconTile(
+                icon = Icons.Rounded.MonitorHeart,
+                background = Color(0xFFF0F5FF),
+                size = 50.dp
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text("指标总览", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text("已关注 $metricCount 项常用健康指标", color = TextSoft, fontSize = 13.sp)
             }
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = Color(0xFFEAF7F3)
+            ) {
+                Text(
+                    "持续追踪",
+                    color = BrandGreen,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyMetricPanel() {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = SurfaceBlueTint
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("暂无指标数据", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("上传报告或手动录入后，这里会展示趋势。", color = TextSoft, fontSize = 13.sp)
         }
     }
 }

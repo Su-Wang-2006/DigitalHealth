@@ -32,6 +32,8 @@ import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceGraySoft
 import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimary
 import cn.andrew.digitalhealth.presentation.ui.theme.TextQuaternary
 import cn.andrew.digitalhealth.presentation.viewmodel.MetricViewModel
+import cn.andrew.digitalhealth.presentation.ui.common.component.ModernAmbientBackground
+import cn.andrew.digitalhealth.presentation.ui.common.component.ModernGradientAction
 
 @Composable
 fun EditMetricsScreen(
@@ -41,12 +43,17 @@ fun EditMetricsScreen(
     val categories by viewModel.editCategories.collectAsState()
     val selectedIndex by viewModel.selectedCategoryIndex.collectAsState()
 
+    Box(modifier = Modifier.fillMaxSize().background(Color(0xFFF6F8FB))) {
     Column(
-        modifier = Modifier.fillMaxSize().background(Color.White).statusBarsPadding()
+        modifier = Modifier.fillMaxSize().statusBarsPadding()
     ) {
         // 顶部导航栏
         Row(
-            modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(60.dp)
+                .background(Color.White)
+                .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -60,33 +67,28 @@ fun EditMetricsScreen(
 
             Text(text = "编辑指标", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.Black)
 
-            Surface(
-                color = AccentBlue,
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) {
+            ModernGradientAction(
+                text = "保存",
+                modifier = Modifier.width(76.dp).height(40.dp)
+            ) {
                     viewModel.saveEditedMetrics()
                     navController.popBackStack()
-                }
-            ) {
-                Text(
-                    text = "保存", color = Color.White, fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                )
             }
         }
 
         // 主体双栏布局
-        Row(modifier = Modifier.fillMaxSize().background(SurfaceBlueSoft)) {
+        Row(modifier = Modifier.fillMaxSize().background(Color(0xFFF6F8FB))) {
             // 左侧分类
-            LazyColumn(modifier = Modifier.width(100.dp).fillMaxHeight().background(Color.White)) {
+            LazyColumn(modifier = Modifier.width(108.dp).fillMaxHeight().background(Color(0xFFF6F8FB))) {
                 itemsIndexed(categories) { index, category ->
                     val isSelected = index == selectedIndex
                     Box(
-                        modifier = Modifier.fillMaxWidth().height(60.dp)
-                            .background(if (isSelected) SurfaceBlueSoft else Color.White)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(58.dp)
+                            .padding(start = 10.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (isSelected) Color.White else Color.Transparent)
                             .clickable { viewModel.selectCategory(index) },
                         contentAlignment = Alignment.Center
                     ) {
@@ -104,11 +106,11 @@ fun EditMetricsScreen(
                 modifier = Modifier
                     .width(1.dp)
                     .fillMaxHeight()
-                    .background(BorderLight.copy(alpha = 0.6f))
+                    .background(Color(0xFFE6EBF2))
             )
 
             // 右侧指标列表
-            Box(modifier = Modifier.weight(1f).fillMaxHeight().background(Color.White)) {
+            Box(modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xFFF6F8FB))) {
                 val currentCategory = categories.getOrNull(selectedIndex)
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -120,8 +122,13 @@ fun EditMetricsScreen(
                             Surface(
                                 modifier = Modifier.fillMaxWidth()
                                     .clickable { viewModel.toggleMetricSelection(currentCategory.id, metric.id) },
-                                color = SurfaceGraySoft,
-                                shape = RoundedCornerShape(12.dp)
+                                color = if (metric.isSelected) Color(0xFFF0F5FF) else Color.White,
+                                shape = RoundedCornerShape(16.dp),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    if (metric.isSelected) AccentBlue.copy(alpha = 0.35f) else Color(0xFFE6EBF2)
+                                ),
+                                shadowElevation = if (metric.isSelected) 2.dp else 0.dp
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
@@ -142,6 +149,7 @@ fun EditMetricsScreen(
                 }
             }
         }
+    }
     }
 }
 

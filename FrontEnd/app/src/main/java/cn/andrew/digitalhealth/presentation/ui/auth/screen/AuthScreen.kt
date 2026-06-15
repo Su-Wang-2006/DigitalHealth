@@ -1,10 +1,19 @@
 ﻿package cn.andrew.digitalhealth.presentation.ui.auth.screen
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,9 +58,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -232,15 +244,7 @@ private fun AuthScaffold(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFFF4F8FF),
-                        Color(0xFFE6F0FF),
-                        Color(0xFFFFFFFF)
-                    )
-                )
-            )
+            .background(Color(0xFFF6F8FB))
     ) {
         AuthBackgroundArtwork()
 
@@ -264,9 +268,9 @@ private fun AuthScaffold(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(32.dp),
-                color = SurfaceCard.copy(alpha = 0.95f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.75f)),
-                shadowElevation = 10.dp
+                color = SurfaceCard,
+                border = BorderStroke(1.dp, Color(0xFFE6EBF2)),
+                shadowElevation = 4.dp
             ) {
                 Column(
                     modifier = Modifier
@@ -378,8 +382,8 @@ private fun AuthHero(
 
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = Color.White.copy(alpha = 0.7f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.9f))
+                color = Color.White,
+                border = BorderStroke(1.dp, Color(0xFFE6EBF2))
             ) {
                 Text(
                     text = eyebrow,
@@ -405,7 +409,19 @@ private fun AuthHero(
 
 @Composable
 private fun AuthBackgroundArtwork() {
-    Canvas(modifier = Modifier.fillMaxSize()) {}
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color(0x123B7DFF),
+                    Color(0x0839C08D),
+                    Color.Transparent
+                )
+            ),
+            topLeft = Offset.Zero,
+            size = Size(size.width, size.height * 0.26f)
+        )
+    }
 }
 
 @Composable
@@ -414,11 +430,21 @@ private fun AuthPrimaryButton(
     loading: Boolean,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.975f else 1f,
+        animationSpec = spring(),
+        label = "authButtonScale"
+    )
+
     Button(
         onClick = onClick,
+        interactionSource = interactionSource,
         modifier = Modifier
             .fillMaxWidth()
-            .height(58.dp),
+            .height(58.dp)
+            .graphicsLayer(scaleX = scale, scaleY = scale),
         colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
         shape = RoundedCornerShape(22.dp),
         enabled = !loading
@@ -467,6 +493,19 @@ fun AuthInputItem(
     isPassword: Boolean = false
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
+    var isFocused by remember { mutableStateOf(false) }
+    val borderColor by animateColorAsState(
+        targetValue = if (isFocused) BrandBlue else Color(0xFFDCE7FA),
+        label = "authInputBorder"
+    )
+    val fieldColor by animateColorAsState(
+        targetValue = if (isFocused) Color.White else SurfaceGraySoft,
+        label = "authInputBg"
+    )
+    val iconBg by animateColorAsState(
+        targetValue = if (isFocused) BrandBlue.copy(alpha = 0.16f) else BrandBlue.copy(alpha = 0.10f),
+        label = "authInputIconBg"
+    )
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -481,9 +520,10 @@ fun AuthInputItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(62.dp),
-            color = SurfaceGraySoft,
+            color = fieldColor,
             shape = RoundedCornerShape(20.dp),
-            border = BorderStroke(1.dp, Color(0xFFDCE7FA))
+            border = BorderStroke(1.dp, borderColor),
+            shadowElevation = if (isFocused) 4.dp else 0.dp
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -493,7 +533,7 @@ fun AuthInputItem(
                     modifier = Modifier
                         .size(34.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(BrandBlue.copy(alpha = 0.10f)),
+                        .background(iconBg),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -515,7 +555,9 @@ fun AuthInputItem(
                         value = text,
                         singleLine = true,
                         onValueChange = onValueChange,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { isFocused = it.isFocused },
                         cursorBrush = PureBrandBlue,
                         textStyle = TextStyle(
                             fontSize = 15.sp,

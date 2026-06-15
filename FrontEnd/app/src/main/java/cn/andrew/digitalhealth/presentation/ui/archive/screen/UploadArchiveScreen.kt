@@ -154,7 +154,7 @@ fun UploadArchiveScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(LightBlueBackgroundAlt, SurfaceCardSoft, Color.White)))
+            .background(Color(0xFFF6F8FB))
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // 顶部导航
@@ -193,8 +193,10 @@ fun UploadArchiveScreen(
 
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, Color(0xFFE6EBF2)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 LazyRow(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     itemsIndexed(selectedFiles) { index, file ->
@@ -212,8 +214,10 @@ fun UploadArchiveScreen(
             // 大图预览
             Card(
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, Color(0xFFE6EBF2)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     if (selectedFiles.isNotEmpty()) {
@@ -288,18 +292,10 @@ fun ReportTypeGridDialog(onDismiss: () -> Unit, onSelect: (ReportType) -> Unit) 
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xFFF5FAFF),
-                                Color(0xFFEAF4FF),
-                                Color(0xFFFFFFFF)
-                            )
-                        )
-                    )
+                    .background(Color.White)
                     .border(
                         width = 1.dp,
-                        color = Color.White.copy(alpha = 0.76f),
+                        color = Color(0xFFE6EBF2),
                         shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)
                     )
                     .clickable(enabled = false) {}
@@ -349,7 +345,7 @@ fun ReportTypeGridDialog(onDismiss: () -> Unit, onSelect: (ReportType) -> Unit) 
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                         .clip(RoundedCornerShape(28.dp))
-                        .background(Color.White.copy(alpha = 0.8f))
+                        .background(Color(0xFFF6F8FB))
                         .border(
                             width = 1.dp,
                             color = ThemeBlue.copy(alpha = 0.08f),

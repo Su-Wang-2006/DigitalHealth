@@ -2,9 +2,11 @@
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -35,6 +38,7 @@ import cn.andrew.digitalhealth.presentation.ui.theme.TextQuaternary
 import cn.andrew.digitalhealth.presentation.ui.theme.TextSecondary
 import cn.andrew.digitalhealth.presentation.ui.theme.ThemeBlue as ThemeBlueToken
 import cn.andrew.digitalhealth.presentation.ui.theme.ThemeBlueStrong
+import cn.andrew.digitalhealth.presentation.ui.theme.BrandGreen
 import java.util.Calendar
 
 val ThemeBlue = ThemeBlueToken
@@ -49,10 +53,22 @@ val GlowColor = ThemeBlueToken.copy(alpha = 0.4f)
 @Composable
 fun BottomNavItem(title: String, icon: ImageVector, isSelected: Boolean, onClick: () -> Unit) {
     val animatedOffset by animateDpAsState(if (isSelected) (-4).dp else 0.dp)
-    val scale by animateFloatAsState(if (isSelected) 1.12f else 1.0f)
     val color by animateColorAsState(if (isSelected) ThemeBlueToken else TextSub)
 
     val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = when {
+            isPressed -> 0.94f
+            isSelected -> 1.12f
+            else -> 1.0f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "bottomNavScale"
+    )
 
     Column(
         modifier = Modifier
@@ -63,16 +79,24 @@ fun BottomNavItem(title: String, icon: ImageVector, isSelected: Boolean, onClick
             ) { onClick() },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = color,
+        Box(
             modifier = Modifier
-                .size(26.dp)
-                .graphicsLayer(scaleX = scale, scaleY = scale)
-        )
+                .size(38.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (isSelected) ThemeBlueToken.copy(alpha = 0.10f) else Color.Transparent),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier
+                    .size(25.dp)
+                    .graphicsLayer(scaleX = scale, scaleY = scale)
+            )
+        }
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(2.dp))
 
         Text(
             text = title,
@@ -90,15 +114,17 @@ fun UserAvatarItem(
     avatarUrl: String? = null,
     onClick: () -> Unit = {}
 ) {
-    // 颜色与动效配置
-    // 容器背景：选中时深蓝，未选中时白色
-    val containerBgColor by animateColorAsState(
-        targetValue = if (isSelected) ThemeBlueStrong else Color.White,
-        animationSpec = spring(stiffness = Spring.StiffnessLow),
-        label = "bg"
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.97f else 1.0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "avatarPressScale"
     )
 
-    // 文字颜色：选中时白色，未选中时深灰色
     val contentColor by animateColorAsState(
         targetValue = if (isSelected) Color.White else TextQuaternary,
         label = "text"
@@ -109,18 +135,28 @@ fun UserAvatarItem(
         modifier = Modifier
             .height(42.dp)
             .wrapContentWidth()
+            .graphicsLayer(scaleX = pressScale, scaleY = pressScale)
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 indication = null, // 去掉涟漪
                 onClick = onClick
             ),
         shape = RoundedCornerShape(21.dp), // 胶囊圆角
-        color = containerBgColor,
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, if (isSelected) Color.Transparent else Color(0xFFE6EBF2)),
         // 选中时提升阴影，未选中时保持轻微层次
-        shadowElevation = if (isSelected) 6.dp else 2.dp
+        shadowElevation = if (isSelected) 7.dp else 1.dp
     ) {
         Row(
-            modifier = Modifier.padding(start = 4.dp, end = 16.dp),
+            modifier = Modifier
+                .background(
+                    if (isSelected) {
+                        Brush.horizontalGradient(listOf(ThemeBlueStrong, ThemeBlueToken, BrandGreen))
+                    } else {
+                        Brush.horizontalGradient(listOf(Color.White, Color.White))
+                    }
+                )
+                .padding(start = 4.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 头像框：固定样式，不再提取姓名首字
@@ -128,7 +164,7 @@ fun UserAvatarItem(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(SurfaceBlueTint), // 固定浅蓝底色
+                    .background(if (isSelected) Color.White.copy(alpha = 0.92f) else SurfaceBlueTint),
                 contentAlignment = Alignment.Center
             ) {
                 if (!avatarUrl.isNullOrEmpty()) {
@@ -156,7 +192,7 @@ fun UserAvatarItem(
                 fontSize = 15.sp,
                 color = contentColor,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                letterSpacing = 0.5.sp
+                letterSpacing = 0.sp
             )
         }
     }
@@ -164,12 +200,56 @@ fun UserAvatarItem(
 
 @Composable
 fun MenuCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White), content = content)
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            ),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, Color(0xFFE6EBF2)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        content = content
+    )
 }
 
 @Composable
 fun MenuItemRow(icon: ImageVector, title: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth().clickable { }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.985f else 1.0f,
+        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+        label = "menuRowScale"
+    )
+    val rowBg by animateColorAsState(
+        targetValue = if (isPressed) SurfaceBlueTint.copy(alpha = 0.55f) else Color.Transparent,
+        label = "menuRowBg"
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer(scaleX = scale, scaleY = scale)
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                if (rowBg == Color.Transparent) {
+                    Brush.horizontalGradient(listOf(Color.White, Color.White))
+                } else {
+                    Brush.horizontalGradient(listOf(rowBg, Color.White))
+                }
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null
+            ) { }
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Icon(icon, null, tint = ThemeBlueToken, modifier = Modifier.size(24.dp))
         Text("  $title", modifier = Modifier.weight(1f), fontSize = 16.sp)
         if (value.isNotEmpty()) Text(value, fontSize = 14.sp, color = TextSub)

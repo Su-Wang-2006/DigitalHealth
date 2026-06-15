@@ -18,7 +18,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
-        buildConfigField("String", "API_BASE_URL", "\"http://192.168.1.57:8080/\"")
+        buildConfigField("String", "API_BASE_URL", "\"http://433c94b7.r22.cpolar.top/\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -44,7 +44,7 @@ android {
     }
 }
 
-// Kotlin 编译器选项
+// Kotlin compiler options
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.fromTarget("17")
@@ -66,7 +66,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.hilt.navigation.compose)
 
-    // Compose BOM & Core
+    // Compose BOM and Core
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.animation)

@@ -46,6 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.andrew.digitalhealth.domain.entity.OrganFinding
+import cn.andrew.digitalhealth.presentation.ui.common.component.ModernAmbientBackground
+import cn.andrew.digitalhealth.presentation.ui.common.component.ModernGlassCard
 import cn.andrew.digitalhealth.presentation.ui.theme.IconBlue
 import cn.andrew.digitalhealth.presentation.ui.theme.SuccessGreen
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceGraySoft as BgGray
@@ -97,21 +99,12 @@ fun OrganDetailScreen(
                 )
             )
         },
-        containerColor = BgGray
+        containerColor = Color(0xFFF6F8FB)
     ) { padding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            if (finding?.abnormal == true) WarningOrange.copy(alpha = 0.16f) else SurfaceMint,
-                            BgGray
-                        ),
-                        startY = 0f,
-                        endY = 1000f
-                    )
-                )
+                .background(Color(0xFFF6F8FB))
                 .padding(padding)
         ) {
             LazyColumn(
@@ -238,18 +231,15 @@ fun OrganDetailScreen(
 
 @Composable
 fun TopHeaderCard(organName: String, updateDate: String, isAbnormal: Boolean) {
-    Surface(
+    ModernGlassCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 8.dp),
         shape = RoundedCornerShape(22.dp),
-        color = Color.White,
-        shadowElevation = 1.dp
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(22.dp)
     ) {
         Column(
             modifier = Modifier
-                .border(1.dp, CardBorderColor, RoundedCornerShape(22.dp))
-                .padding(22.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -313,16 +303,13 @@ fun DetailSectionCard(
     trailing: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(
+    ModernGlassCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        color = Color.White,
-        shadowElevation = 0.5.dp
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)
     ) {
         Column(
             modifier = Modifier
-                .border(1.dp, CardBorderColor, RoundedCornerShape(18.dp))
-                .padding(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(

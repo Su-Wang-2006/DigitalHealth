@@ -179,7 +179,7 @@ class AudioRecorder(private val context: Context) {
         }
     }
 
-    // 灏忕搴?int 杞?byte 鏁扮粍
+    // Convert an Int to a little-endian byte array.
     private fun intToByteArray(value: Int): ByteArray {
         return byteArrayOf(
             (value and 0xFF).toByte(),
@@ -189,7 +189,7 @@ class AudioRecorder(private val context: Context) {
         )
     }
 
-    // 灏忕搴?short 杞?byte 鏁扮粍
+    // Convert a Short to a little-endian byte array.
     private fun shortToByteArray(value: Short): ByteArray {
         return byteArrayOf(
             (value.toInt() and 0xFF).toByte(),

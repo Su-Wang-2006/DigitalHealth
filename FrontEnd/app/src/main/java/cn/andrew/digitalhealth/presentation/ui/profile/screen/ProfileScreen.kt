@@ -30,8 +30,13 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import cn.andrew.digitalhealth.presentation.model.MemberItem
 import cn.andrew.digitalhealth.presentation.ui.archive.screen.createImageUri
+import cn.andrew.digitalhealth.presentation.ui.common.component.ModernAmbientBackground
+import cn.andrew.digitalhealth.presentation.ui.common.component.ModernGlassCard
+import cn.andrew.digitalhealth.presentation.ui.common.component.ModernIconBadge
+import cn.andrew.digitalhealth.presentation.ui.common.component.ModernSectionHeader
 import cn.andrew.digitalhealth.presentation.ui.common.component.MainBottomBar
 import cn.andrew.digitalhealth.presentation.ui.theme.LightBlueBackground
+import cn.andrew.digitalhealth.presentation.ui.theme.BrandGreen
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceBluePill
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceCardSoft
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceMemberFemale
@@ -40,6 +45,7 @@ import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceMemberOther
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceNeutral
 import cn.andrew.digitalhealth.presentation.ui.theme.TextMuted
 import cn.andrew.digitalhealth.presentation.ui.theme.ThemeBlue
+import cn.andrew.digitalhealth.presentation.ui.theme.ThemeBlueStrong
 import cn.andrew.digitalhealth.presentation.viewmodel.MemberViewModel
 import cn.andrew.digitalhealth.core.network.NetworkConfig.BASE_URL
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -98,19 +104,23 @@ fun ProfilePageScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(LightBlueBackground, Color.White)))
+            .background(Color(0xFFF6F8FB))
     ) {
+        ModernAmbientBackground()
         // 主内容区域，底部预留 125.dp 给底部栏
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(LightBlueBackground, SurfaceCardSoft)))
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 125.dp)
+                .padding(bottom = 146.dp)
         ) {
-            Spacer(modifier = Modifier.height(100.dp))
+            Spacer(modifier = Modifier.height(86.dp))
 
+            ModernGlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(18.dp)
+            ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(modifier = Modifier.size(76.dp)) {
                     // 头像显示
@@ -129,7 +139,11 @@ fun ProfilePageScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(CircleShape)
-                                .background(Color.LightGray),
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(ThemeBlueStrong.copy(alpha = 0.75f), BrandGreen.copy(alpha = 0.75f))
+                                    )
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -172,7 +186,7 @@ fun ProfilePageScreen(
                     Text(
                         text = primaryMember?.name ?: if (isLoading) "加载中..." else "未设置",
                         fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold
                     )
                     Text(
                         text = buildProfileSubtitle(primaryMember),
@@ -181,28 +195,21 @@ fun ProfilePageScreen(
                     )
                 }
             }
+            }
 
             Spacer(modifier = Modifier.height(24.dp))
 
             // 家庭成员卡片
-            Card(
+            ModernGlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(0.9f))
+                contentPadding = PaddingValues(18.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(SurfaceBluePill),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Rounded.Group, null, tint = cn.andrew.digitalhealth.presentation.ui.common.component.ThemeBlue, modifier = Modifier.size(18.dp))
-                        }
-                        Text("家庭成员", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.weight(1f))
+                Column {
+                    ModernSectionHeader(
+                        title = "家庭成员",
+                        subtitle = "管理家庭成员的健康档案",
+                        icon = Icons.Rounded.Group
+                    ) {
                         Surface(
                             shape = CircleShape,
                             color = cn.andrew.digitalhealth.presentation.ui.common.component.ThemeBlue,

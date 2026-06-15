@@ -2,8 +2,10 @@
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +35,10 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import cn.andrew.digitalhealth.presentation.ui.theme.BrandBlue
 import cn.andrew.digitalhealth.presentation.ui.theme.BrandBlueSoft
+import cn.andrew.digitalhealth.presentation.ui.theme.BrandGreen
+import cn.andrew.digitalhealth.presentation.ui.common.component.ModernGlassCard
+import cn.andrew.digitalhealth.presentation.ui.common.component.ModernGradientAction
+import cn.andrew.digitalhealth.presentation.ui.common.component.ModernIconTile
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceCard
 import cn.andrew.digitalhealth.presentation.ui.theme.TextPrimary
 import cn.andrew.digitalhealth.presentation.ui.theme.TextSecondary
@@ -43,74 +49,51 @@ fun HealthQAContent(navController: NavController) {
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(Color(0xFFF6F8FB))
             .padding(horizontal = 16.dp, vertical = 20.dp),
         contentAlignment = Alignment.TopCenter
     ) {
-        Surface(
+        ModernGlassCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 14.dp),
-            shape = RoundedCornerShape(32.dp),
-            color = SurfaceCard,
-            shadowElevation = 10.dp
+            shape = RoundedCornerShape(26.dp),
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 28.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFFF9FCFF),
-                                Color(0xFFF1F7FF),
-                                Color(0xFFE7F1FF)
-                            )
-                        )
-                    )
-                    .padding(horizontal = 24.dp, vertical = 28.dp)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "健康问答",
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = TextPrimary
-                    )
+                AIEntryIllustration()
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
-                    Text(
-                        text = "支持健康咨询、上传图片与语音提问",
-                        fontSize = 14.sp,
-                        color = TextSecondary,
-                        textAlign = TextAlign.Center
-                    )
+                Text(
+                    text = "健康问答",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = TextPrimary
+                )
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-                    AIEntryIllustration()
+                Text(
+                    text = "支持健康咨询、上传图片与语音提问",
+                    fontSize = 14.sp,
+                    color = TextSecondary,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 21.sp
+                )
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(24.dp))
 
-                    Button(
-                        onClick = { navController.navigate("chat") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = ThemeBlueStrong,
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Text(
-                            text = "开始健康问答",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
+                ModernGradientAction(
+                    text = "开始健康问答",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp),
+                    icon = Icons.Default.AutoAwesome
+                ) { navController.navigate("chat") }
             }
         }
     }
@@ -118,49 +101,38 @@ fun HealthQAContent(navController: NavController) {
 
 @Composable
 private fun AIEntryIllustration() {
-    Box(
-        modifier = Modifier.size(124.dp),
-        contentAlignment = Alignment.Center
+    Surface(
+        modifier = Modifier
+            .size(108.dp),
+        shape = RoundedCornerShape(30.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, Color(0xFFE6EBF2)),
+        shadowElevation = 5.dp
     ) {
         Box(
             modifier = Modifier
-                .size(124.dp)
+                .fillMaxSize()
                 .background(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            BrandBlueSoft.copy(alpha = 0.20f),
-                            Color.Transparent
-                        )
-                    ),
-                    shape = CircleShape
-                )
-        )
-
-        Box(
-            modifier = Modifier
-                .size(94.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            Color.White,
-                            Color(0xFFF0F6FF)
-                        )
+                    Brush.verticalGradient(
+                        listOf(Color.White, Color(0xFFEEF5FF), Color(0xFFEAF7F3))
                     )
-                )
-                .border(
-                    width = 1.dp,
-                    color = Color.White.copy(alpha = 0.92f),
-                    shape = CircleShape
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Default.AutoAwesome,
-                contentDescription = null,
-                tint = ThemeBlueStrong,
-                modifier = Modifier.size(46.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(70.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Brush.linearGradient(listOf(BrandBlue, BrandGreen))),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.AutoAwesome,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(38.dp)
+                )
+            }
         }
     }
 }

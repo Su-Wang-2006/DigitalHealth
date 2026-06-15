@@ -87,18 +87,21 @@ public class WebConfig implements WebMvcConfigurer {
                 .allowedOriginPatterns(allowedPatterns)
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
                 .allowedHeaders("Authorization", "Content-Type", "Accept", "X-Requested-With")
+                .exposedHeaders(SecurityHeadersFilter.REQUEST_ID_HEADER)
                 .maxAge(3600);
 
         registry.addMapping("/storage/**")
                 .allowedOriginPatterns(allowedPatterns)
                 .allowedMethods("GET", "OPTIONS")
                 .allowedHeaders("Accept", "Range")
+                .exposedHeaders(SecurityHeadersFilter.REQUEST_ID_HEADER)
                 .maxAge(3600);
 
         registry.addMapping("/chat-files/**")
                 .allowedOriginPatterns(allowedPatterns)
                 .allowedMethods("GET", "OPTIONS")
                 .allowedHeaders("Accept", "Range")
+                .exposedHeaders(SecurityHeadersFilter.REQUEST_ID_HEADER)
                 .maxAge(3600);
     }
 }

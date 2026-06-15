@@ -80,6 +80,7 @@ import cn.andrew.digitalhealth.presentation.ui.theme.VoiceRed as voiceRed
 import cn.andrew.digitalhealth.presentation.viewmodel.ChatMessage
 import cn.andrew.digitalhealth.presentation.viewmodel.ChatViewModel
 import cn.andrew.digitalhealth.presentation.ui.chat.component.AudioRecorder
+import cn.andrew.digitalhealth.presentation.ui.common.component.ModernAmbientBackground
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -154,10 +155,7 @@ fun ChatScreen(
     // 权限申请
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (!isGranted) {
-                    }
-    }
+    ) { _ -> }
 
     var selectedImageUrl by remember { mutableStateOf<String?>(null) }
     var showImageViewer by remember { mutableStateOf(false) }
@@ -192,11 +190,11 @@ fun ChatScreen(
             isRecording = false
             if (isVoiceCancelling) {
                 audioRecorder.cancelRecording()
-                            } else {
+            } else {
                 val file = audioRecorder.stopRecording()
                 if (file != null && file.exists()) {
                     viewModel.sendVoiceMessage(context, file, 60)
-                                    }
+                }
             }
         }
     }
@@ -283,8 +281,7 @@ fun ChatScreen(
                                 if (file != null) {
                                     isRecording = true
                                     isVoiceCancelling = false
-                                } else {
-                                                                    }
+                                }
                             }
                         },
                         onRecordMove = { shouldCancel -> isVoiceCancelling = shouldCancel },
@@ -292,7 +289,7 @@ fun ChatScreen(
                             isRecording = false
                             if (isCancelled) {
                                 audioRecorder.cancelRecording()
-                                                            } else {
+                            } else {
                                 val file = audioRecorder.stopRecording()
                                 if (file != null && file.exists()) {
                                     viewModel.sendVoiceMessage(context, file, recordingDuration / 10)
@@ -312,24 +309,9 @@ fun ChatScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Brush.verticalGradient(PageBlueGradient))
+                        .background(Color(0xFFF6F8FB))
                         .padding(innerPadding)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(180.dp)
-                            .padding(horizontal = 18.dp)
-                            .clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = 0.4f),
-                                        Color.Transparent
-                                    )
-                                )
-                            )
-                    )
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
@@ -839,32 +821,83 @@ fun RealAudioWaveform(
 }
 
 // =======================
-//   椤?閮?瀵?鑸?鏍?// =======================
+//   顶部导航栏
+// =======================
 @Composable
 fun ChatTopBar(onBack: () -> Unit, onMenuClick: () -> Unit) {
-    Surface(color = Color.Transparent) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Color.White,
+        shadowElevation = 2.dp
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .height(60.dp)
-                .padding(horizontal = 8.dp),
+                .height(58.dp)
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBackIosNew, "返回", tint = TextPrimary, modifier = Modifier.size(20.dp))
-            }
-            Text(
-                text = "健康问答",
-                modifier = Modifier.weight(1f),
-                textAlign = TextAlign.Center,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary
+            ChatTopIconButton(
+                icon = Icons.Default.ArrowBackIosNew,
+                contentDescription = "返回",
+                onClick = onBack
             )
-            IconButton(onClick = onMenuClick) {
-                Icon(Icons.Default.Menu, "侧边栏", tint = TextPrimary, modifier = Modifier.size(24.dp))
+
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "健康问答",
+                    textAlign = TextAlign.Center,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = TextPrimary
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "AI 健康助手",
+                    textAlign = TextAlign.Center,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextSecondary
+                )
             }
+
+            ChatTopIconButton(
+                icon = Icons.Default.Menu,
+                contentDescription = "侧边栏",
+                onClick = onMenuClick
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChatTopIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .size(40.dp)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            ),
+        shape = RoundedCornerShape(15.dp),
+        color = Color(0xFFF3F6FA)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                icon,
+                contentDescription = contentDescription,
+                tint = TextPrimary,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }
@@ -891,7 +924,7 @@ fun ChatInputBar(
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 10.dp),
-        color = Color.White.copy(alpha = 0.94f),
+        color = Color.White.copy(alpha = 0.96f),
         shadowElevation = 14.dp,
         shape = RoundedCornerShape(28.dp)
     ) {

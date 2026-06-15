@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import cn.andrew.digitalhealth.R
 import cn.andrew.digitalhealth.domain.entity.OrganFinding
+import cn.andrew.digitalhealth.presentation.ui.common.component.ModernGlassCard
 import cn.andrew.digitalhealth.presentation.ui.theme.GrayIndicator as ColorGray
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceInfoSoft
 import cn.andrew.digitalhealth.presentation.ui.theme.SurfaceBlueTint
@@ -144,13 +146,19 @@ fun HealthPortraitContent(
         return
     }
 
+    Box(modifier = Modifier.fillMaxSize().background(Color(0xFFF6F8FB))) {
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         state = listState
     ) {
         item(key = "portrait-figure") {
-            Box(modifier = Modifier.fillMaxWidth().height(350.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+                    .height(350.dp)
+                    .padding(horizontal = 4.dp)
+            ) {
                 Image(
                     painter = painterResource(id = figureImage),
                     contentDescription = "3D Character",
@@ -159,7 +167,7 @@ fun HealthPortraitContent(
                 )
 
                 Column(
-                    modifier = Modifier.align(Alignment.CenterStart).offset(y = 10.dp),
+                    modifier = Modifier.align(Alignment.CenterStart).offset(x = 8.dp, y = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     LeftBodyAreas.forEach { name ->
@@ -169,7 +177,7 @@ fun HealthPortraitContent(
                 }
 
                 Column(
-                    modifier = Modifier.align(Alignment.CenterEnd).offset(y = (-10).dp),
+                    modifier = Modifier.align(Alignment.CenterEnd).offset(x = (-8).dp, y = (-10).dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     RightBodyAreas.forEach { name ->
@@ -183,9 +191,10 @@ fun HealthPortraitContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 24.dp)
-                    .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .padding(top = 16.dp)
+                    .clip(RoundedCornerShape(26.dp))
                     .background(Color.White)
+                    .border(1.dp, Color(0xFFE6EBF2), RoundedCornerShape(26.dp))
                     .padding(top = 16.dp, bottom = 40.dp)
             ) {
                 Row(
@@ -283,6 +292,7 @@ fun HealthPortraitContent(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -317,13 +327,14 @@ fun HealthCard(
     val titleText = buildHealthCardTitle(finding = finding, isHealthySection = isHealthySection)
     val summaryText = finding.summaryText.ifBlank { "暂无总结" }
     val updateDate = finding.date.extractDateText()
-    Column(
+    ModernGlassCard(
         modifier = Modifier
             .fillMaxWidth()
-            .background(SurfaceBlueTint, RoundedCornerShape(12.dp))
-            .clickable { onClick() }
-            .padding(16.dp)
+            .clickable { onClick() },
+        shape = RoundedCornerShape(18.dp),
+        contentPadding = PaddingValues(16.dp)
     ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = titleText,
             fontSize = 15.sp,
@@ -347,6 +358,7 @@ fun HealthCard(
             fontSize = 12.sp,
             color = TextQuaternary
         )
+    }
     }
 }
 
@@ -429,13 +441,16 @@ fun StatusCard(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = onClick
-                ),
-            shape = RoundedCornerShape(10.dp),
+            ),
+            shape = RoundedCornerShape(16.dp),
             color = BgCard,
-            shadowElevation = 1.dp
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE6EBF2)),
+            shadowElevation = 3.dp
         ) {
             Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Spacer(modifier = Modifier.width(7.dp))
@@ -447,10 +462,10 @@ fun StatusCard(
                     ) {
                         Spacer(modifier = Modifier.width(0.5.dp))
                         TitleStatusBadge(statusColor = statusColor, hasAlert = hasAlert)
-                        Text(text = title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = statusColor)
+                        Text(text = title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextMain)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = status, fontSize = 12.sp, color = statusColor, maxLines = 1)
+                        Text(text = status, fontSize = 12.sp, color = statusColor, fontWeight = FontWeight.Medium, maxLines = 1)
                     }
                 }
                 Icon(
